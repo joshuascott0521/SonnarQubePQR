@@ -2,13 +2,13 @@ import type { HeadingTagType } from "@lexical/rich-text";
 import {
   ArrowClockwise,
   ArrowCounterclockwise,
-  Code,
+  // Code,
   Highlighter,
   Justify,
   JustifyLeft,
   JustifyRight,
-  Subscript,
-  Superscript,
+  // Subscript,
+  // Superscript,
   TextCenter,
   TypeBold,
   TypeItalic,
@@ -50,21 +50,21 @@ export const RICH_TEXT_OPTIONS = [
     icon: <TypeStrikethrough />,
     label: "Strikethrough",
   },
-  {
-    id: RichTextAction.Superscript,
-    icon: <Superscript />,
-    label: "Superscript",
-  },
-  {
-    id: RichTextAction.Subscript,
-    icon: <Subscript />,
-    label: "Subscript",
-  },
-  {
-    id: RichTextAction.Code,
-    icon: <Code />,
-    label: "Code",
-  },
+  // {
+  //   id: RichTextAction.Superscript,
+  //   icon: <Superscript />,
+  //   label: "Superscript",
+  // },
+  // {
+  //   id: RichTextAction.Subscript,
+  //   icon: <Subscript />,
+  //   label: "Subscript",
+  // },
+  // {
+  //   id: RichTextAction.Code,
+  //   icon: <Code />,
+  //   label: "Code",
+  // },
   { id: RichTextAction.Divider },
   {
     id: RichTextAction.LeftAlign,

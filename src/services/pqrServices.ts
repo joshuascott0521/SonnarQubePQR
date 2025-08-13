@@ -519,36 +519,49 @@ export const UsersServices = {
       };
     }
   },
-  updatePerfil: async (funcionario: Record<string, string>, firma?: File): Promise<ApiResponse<Usuario>> => {
+  updatePerfil: async (
+    funcionario: Record<string, string>,
+    firma?: File
+  ): Promise<ApiResponse<Usuario>> => {
     try {
       const formData = new FormData();
-      const cambiosPermitidos = ["Id", "Documento", "Nombre", "Email", "Celular"];
+      const cambiosPermitidos = [
+        "Id",
+        "Documento",
+        "Nombre",
+        "Email",
+        "Celular",
+      ];
       for (const [key, value] of Object.entries(funcionario)) {
-        if (cambiosPermitidos.includes(key) && value !== undefined && value !== null) {
+        if (
+          cambiosPermitidos.includes(key) &&
+          value !== undefined &&
+          value !== null
+        ) {
           formData.append(key, value.toString());
-        };
-      };
+        }
+      }
 
       if (firma) {
         formData.append("FirmaArchivo", firma);
-      };
+      }
 
       const response = await apiClient.put(`usuario/Update-Perfil`, formData, {
         headers: {
-          "Content-Type": "multipart/form-data"
-        }
+          "Content-Type": "multipart/form-data",
+        },
       });
 
       return {
         success: true,
-        data: response.data
-      }
+        data: response.data,
+      };
     } catch (error: any) {
       return {
         success: false,
         data: {} as Usuario,
         error: error.response?.data?.message || "Error al actualizar perfil",
-      }
+      };
     }
   },
 
@@ -679,25 +692,6 @@ export const ClientesServices = {
   },
 };
 export const IA = {
-  getRespuestaByPqrId: async (id: string): Promise<ApiResponse<AnalisisIA>> => {
-    try {
-      const response = await apiClient.get<ApiResponse<AnalisisIA>>(
-        `api/IA/GetRespuestaByPQRId/${id}`
-      );
-      return {
-        success: response.data.success,
-        data: response.data.data,
-        message: response.data.message,
-      };
-    } catch (error: any) {
-      return {
-        success: false,
-        data: {} as AnalisisIA,
-        message:
-          error.response?.data?.message || "Error al obtener respuesta IA",
-      };
-    }
-  },
   resultadoIA: async (
     analisisIA: AnalisisIA
   ): Promise<ApiResponse<AnalisisIA>> => {
@@ -711,7 +705,7 @@ export const IA = {
     analisisIA: AnalisisIA
   ): Promise<ApiResponse<AnalisisIA>> => {
     const response = await apiClient.post(
-      "api/IA/GenerarRespuesta",
+      "api/IA/GenerarObtenerRespuesta",
       analisisIA
     );
     return { success: true, data: response.data };
@@ -916,18 +910,22 @@ export const ParametersServices = {
 export const TemplatesServices = {
   createTemplate: async (formData: FormData): Promise<ApiResponse<string>> => {
     try {
-      const response = await apiClient.post("/PlantillaRespuestaPQR/Create", formData, {
-        // Deja que axios/navegador establezca Content-Type con boundary correcto
-        transformResponse: [
-          (data) => {
-            try {
-              return JSON.parse(data);
-            } catch {
-              return { mensaje: data };
-            }
-          },
-        ],
-      });
+      const response = await apiClient.post(
+        "/PlantillaRespuestaPQR/Create",
+        formData,
+        {
+          // Deja que axios/navegador establezca Content-Type con boundary correcto
+          transformResponse: [
+            (data) => {
+              try {
+                return JSON.parse(data);
+              } catch {
+                return { mensaje: data };
+              }
+            },
+          ],
+        }
+      );
 
       return {
         success: true,
@@ -941,7 +939,6 @@ export const TemplatesServices = {
       };
     }
   },
-
 
   getByPage: async (
     page: number,

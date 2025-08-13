@@ -1,6 +1,6 @@
 import { css } from "@emotion/css";
 import {
-  HEADINGS,
+  // HEADINGS,
   LOW_PRIORIRTY,
   RICH_TEXT_OPTIONS,
   RichTextAction,

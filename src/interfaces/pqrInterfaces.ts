@@ -439,13 +439,14 @@ export interface SolicitudFirmante {
 }
 export type AnalisisIA = {
   id?: string;
+  pqrId?: string;
   estado?: string;
-  pqrId: string;
   version?: number;
-  respuestaBody?: string;
   tipoGeneracion?: string;
-  promt?: string;
   fechaVersion?: string;
+  esBase64?: boolean;
+  respuestaBody?: string;
+  promt?: string;
   usuarioId?: string; // exactamente como lo espera la API
   newContextPromt?: string;
 };

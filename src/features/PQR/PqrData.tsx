@@ -139,6 +139,7 @@ const PqrData = () => {
     setArchivos(copia);
   };
   const clickIA = async () => {
+    showLoading("Analizando con Agente IA...");
     const userData = localStorage.getItem("userData");
     const userStorage = userData ? JSON.parse(userData) : null;
 
@@ -146,11 +147,13 @@ const PqrData = () => {
 
     if (!pqr?.tipoPQRId) {
       console.error("Error: pqrId no está definido.");
+      hideLoading();
       return;
     }
 
     if (!usuidGlobal) {
       console.error("Error: usuarioId no está definido.");
+      hideLoading();
       return;
     }
 
@@ -161,14 +164,19 @@ const PqrData = () => {
       });
 
       if (response.success) {
+        hideLoading();
         showToast("Análisis de IA realizado correctamente.", "success");
         console.log("Resultado IA:", response.data);
       } else {
+        hideLoading();
         showToast("Error al realizar análisis con IA.");
       }
     } catch (error: any) {
+      hideLoading();
       showToast("Ocurrió un error al ejecutar la IA.");
       console.error(error);
+    } finally {
+      fetchEventos();
     }
   };
 
@@ -442,7 +450,7 @@ const PqrData = () => {
                     />
                   </>
                 )}
-                {(eventoSeleccionado?.nombre === "Respuesta Agente IA" ||
+                {(eventoSeleccionado?.nombre === "Finalizacion con Agente IA" ||
                   eventoSeleccionado?.nombre ===
                     "Finalizado por Respuesta") && (
                   <div
@@ -553,7 +561,7 @@ const PqrData = () => {
         isOpen={isModalOpenIA}
         onClose={() => setIsModalOpenIA(false)}
         numeroRadicado={"202403443409"}
-        pqrData={pqr?.id}
+        pqrData={pqr}
       />
     </>
   );
