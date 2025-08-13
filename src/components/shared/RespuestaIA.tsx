@@ -44,6 +44,7 @@ import ModalOtp from "./ModalOtp";
 import { ModalSelectFirma } from "./ModalSelectFirma";
 import { ModalSellado } from "./ModalSellado";
 import type { AnalisisIA, DetallePqr } from "../../interfaces/pqrInterfaces";
+import { SkeletorDocIA } from "./SkeletorDocIA";
 
 interface ModalRespuestaIAProps {
   isOpen: boolean;
@@ -51,7 +52,7 @@ interface ModalRespuestaIAProps {
   numeroRadicado?: string;
   pqrData?: DetallePqr;
 }
-// const plantillaHTML = `<div style="font-family: sans-serif; line-height: 1.6; margin: 40px">
+
 //   <div style="margin-bottom: 20px">
 //     <p>Baranoa, [#FechaRespuesta#]</p>
 //   </div>
@@ -411,11 +412,11 @@ interface ModalRespuestaIAProps {
 // `;
 // console.log(plantillaHTML);
 const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
-  const { showLoading, hideLoading } = useLoading();
-
   const [respuesta, setRespuesta] = useState<AnalisisIA | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [plantillaHTML, setPlantillaHTML] = useState<string>("");
+  const [loading, setLoading] = useState(true);
+
   //CODIFICA Y DECODIFICA EN BASE64 LO QUE LE PASES
   function base64Converter(value: string, mode: "encode" | "decode"): string {
     try {
@@ -456,7 +457,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
   };
   // OBTIENE LA RESPUESTA DE LA IA
   const fetchRespuesta = async () => {
-    showLoading("Procesando información...");
+    setLoading(true);
 
     if (!pqrData) return null;
 
@@ -477,7 +478,6 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
       if (res.success) {
         // Guardar la respuesta completa en estado
         setRespuesta(res.data);
-        hideLoading();
 
         // Decodificar HTML
         const HtmlEditable = base64Converter(
@@ -491,24 +491,22 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
         // Retornar el HTML
         return HtmlEditable;
       } else {
-        hideLoading();
-
         setError(res.message || "Ocurrió un error al obtener la respuesta");
         return null;
       }
     } catch (err) {
       console.error(err);
-      hideLoading();
 
       setError("Error al conectar con el servidor");
       return null;
+    } finally {
+      // setLoading(false);
     }
   };
   //REFINA LA RESPUESTA DE LA IA
   const refinarRespuestaIA = async (ajusteIA: string) => {
-    showLoading("Procesando información...");
+    setLoading(true);
 
-    // console.log("RESPUESTA DEL INPUT🤖🤖", ajusteIA);
     try {
       const idUser = getUsuarioId();
       setAjusteIA("");
@@ -520,7 +518,6 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
       };
       const res = await IA.refinarRespuestaIA(data);
       if (res.success) {
-        hideLoading(); // Decodificar HTML
         const HtmlEditable = base64Converter(
           res.data.respuestaBody ?? "",
           "decode"
@@ -533,9 +530,10 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
       }
     } catch (error) {
       setAjusteIA("");
-      hideLoading();
 
       console.log(error);
+    } finally {
+      // setLoading(false);
     }
   };
   useEffect(() => {
@@ -554,6 +552,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
     setAjusteIA("");
 
     if (isOpen && pqrData) {
+      setLoading(true);
       fetchRespuesta();
     }
   }, [isOpen, pqrData]);
@@ -996,6 +995,8 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
             <div className="mx-6 bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden h-max max-h-[500px] mb-[11px]">
               <LexicalComposer initialConfig={initialConfig}>
                 <div className="relative">
+                  {" "}
+                  {/* <- importante para overlay */}
                   {isEditable && (
                     <>
                       <ToolbarPlugin />
@@ -1014,7 +1015,10 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                             outline: "none",
                             resize: "none",
                             cursor: isEditable ? "text" : "default",
+                            // 🔴 mientras carga, ocultamos el área del editor
+                            opacity: loading ? 0 : 1,
                           })}
+                          aria-hidden={loading ? "true" : "false"}
                         />
                       </div>
                     }
@@ -1022,7 +1026,19 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                   />
                   <HistoryPlugin />
                   <AutoFocusPlugin />
-                  <InitialContentPlugin initialHtml={plantillaHTML} />
+                  {loading && (
+                    <div className="absolute inset-0 p-4 pointer-events-none z-10">
+                      <div className="h-[500px]">
+                        <SkeletorDocIA />
+                      </div>
+                    </div>
+                  )}
+                  {!loading && (
+                    <InitialContentPlugin
+                      key={plantillaHTML?.length || 0}
+                      initialHtml={plantillaHTML}
+                    />
+                  )}
                   <EditablePlugin isEditable={isEditable} />
                   <CapturePlugin ref={captureRef} />
                 </div>
