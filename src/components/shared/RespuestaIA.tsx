@@ -20,7 +20,6 @@ import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
 import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
 
-
 // Importaciones de Nodos de Lexical
 import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 import { ListItemNode, ListNode } from "@lexical/list";
@@ -141,7 +140,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
       setError("Error al conectar con el servidor");
       return null;
     } finally {
-      // setLoading(false);
+      setLoading(false);
     }
   };
   //REFINA LA RESPUESTA DE LA IA
@@ -174,7 +173,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
 
       console.log(error);
     } finally {
-      // setLoading(false);
+      setLoading(false);
     }
   };
   useEffect(() => {
