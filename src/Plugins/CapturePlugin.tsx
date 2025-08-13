@@ -10,7 +10,7 @@ export interface CapturePluginApi {
   getHtml: () => string; // getHtml debe devolver string, no ser opcional.
 }
 
-const CapturePlugin = forwardRef<CapturePluginApi, {}>((props, ref) => {
+const CapturePlugin = forwardRef<CapturePluginApi, {}>((_props, ref) => {
   const [editor] = useLexicalComposerContext();
 
   // Combina ambas definiciones en una SOLA llamada a useImperativeHandle

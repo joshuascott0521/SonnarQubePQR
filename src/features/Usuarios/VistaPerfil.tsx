@@ -21,7 +21,7 @@ export const VistaPerfil = () => {
     id: "",
     documento: "",
     nombre: "",
-    tipoUsuNombre: "",
+    tipoUsuarioNombre: "",
     role: "",
     email: "",
     celular: "",
@@ -167,7 +167,7 @@ export const VistaPerfil = () => {
                 id="tipoFuncionario"
                 label="Tipo Funcionario"
                 className="w-full"
-                value={formData.tipoUsuNombre}
+                value={formData.tipoUsuarioNombre}
                 disabled
               />
               <FloatingLabel

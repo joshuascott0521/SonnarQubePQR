@@ -34,9 +34,7 @@ const PqrChat = ({
     const eventosExcluidos = ["Anular", "Comentario", "Ingreso"];
     return !!nombreEvento && !eventosExcluidos.includes(nombreEvento.trim());
   };
-  const [descripcionExpandida, setDescripcionExpandida] = useState<
-    string | null
-  >(null);
+  //const [descripcionExpandida] = useState<string | null>(null);
 
   const getDetalle = (id: any, tipoTercero: any) => {
     if (tipoTercero === "Cliente") {
@@ -128,13 +126,13 @@ const PqrChat = ({
       }
     }
   };
+  /*
   const MAX_LENGTH = 200;
-
   const getDescripcionCorta = (texto: string, item: string | number) => {
     const estaExpandida = descripcionExpandida === item;
     if (estaExpandida || texto.length <= MAX_LENGTH) return texto;
     return texto.slice(0, MAX_LENGTH) + "...";
-  };
+  };*/
 
   return (
     <>

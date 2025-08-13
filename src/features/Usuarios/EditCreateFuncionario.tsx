@@ -23,7 +23,7 @@ const FuncionarioCreateEdit = ({ Editing }: FuncionariosProps) => {
         documento: "",
         nombre: "",
         tipoUsuId: "",
-        tipoUsuNombre: "",
+        tipoUsuarioNombre: "",
         role: "",
         email: "",
         celular: "",

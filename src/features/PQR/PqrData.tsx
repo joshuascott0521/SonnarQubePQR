@@ -15,7 +15,7 @@ import { useCallback } from "react";
 const PqrData = () => {
   // const [usuid, setUsuid] = useState<string | null>(null);
 
-  const [isWideScreen, setIsWideScreen] = useState(false);
+  const [, setIsWideScreen] = useState(false);
   const [loadingEventoSeleccionado, setLoadingEventoSeleccionado] =
     useState(true);
   const [loadingUsuarios, setLoadingUsuarios] = useState(true);
@@ -28,7 +28,7 @@ const PqrData = () => {
   const { id } = useParams();
   const [descripcion, setDescripcion] = useState("");
 
-  const [pqr, setPqr] = useState<DetallePqr | null>(null);
+  const [pqr, setPqr] = useState<DetallePqr | undefined>(undefined);
   const [, setError] = useState<string>("");
 
   const [eventos, setEventos] = useState<Evento[]>([]);
@@ -186,7 +186,7 @@ const PqrData = () => {
 
     try {
       // Validar que si el evento es "Asignar" (por label), haya al menos un archivo
-      const eventoAsignar = eventoSeleccionado?.nombre === "Asignar";
+      //const eventoAsignar = eventoSeleccionado?.nombre === "Asignar";
 
       const requiereAnexo = eventoSeleccionado?.obligandoAnexo === true;
 
