@@ -11,9 +11,24 @@ import { FloatingLabel } from "../../../components/shared/FloatingLabel";
 import { FloatingSelect } from "../../../components/shared/FloatingSelect";
 import { EliminarEmojis } from "../../../utils/EliminarEmojis";
 
+/** =================== Helpers Base64/UTF-8 =================== */
+function normalizeB64(input: string) {
+    const s = input.trim().replace(/^data:.*?;base64,/, "").replace(/\s/g, "");
+    return s.replace(/-/g, "+").replace(/_/g, "/");
+};
 
+function base64ToUtf8Html(b64: string):string {
+    try{
+        const clean = normalizeB64(b64);
+        const binary = atob(clean);
+        const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+        return new TextDecoder("utf-8").decode(bytes);
+    }catch{
+        return "";
+    }
+};
 
-
+/** ============================================================ */
 const ParametrosFrm = ({ Editing }: ParametersProps) => {
 
     const { code } = useParams();
@@ -50,11 +65,17 @@ const ParametrosFrm = ({ Editing }: ParametersProps) => {
                     const responseParameter = await ParametersServices.getParameterByCode(code);
                     if (!responseParameter.success) throw new Error(responseParameter.error);
 
-                    setFormData(responseParameter.data);
+                    const data = responseParameter.data as Parameters;
+                    setFormData(data);
 
-                    if (responseParameter.data.valorHtml) {
-                        // Solo usar si no se ha cargado un nuevo archivo
-                        setPreviewHtml(responseParameter.data.valorHtml);
+                    if(data.valorHtml){
+                        const html = base64ToUtf8Html(data.valorHtml);
+                        if(!html){
+                            showToast("No se pudo decodificar el HTML (base64 invalido");
+                        }
+                        setPreviewHtml(html);
+                    }else{
+                        setPreviewHtml("")
                     }
                 }
                 else {
@@ -82,13 +103,19 @@ const ParametrosFrm = ({ Editing }: ParametersProps) => {
         fecthData();
     }, [Editing, code]);
 
+    useEffect(() => {
+        if(formData.tipoParametro !== "Html"){
+            setPreviewHtml("");
+            setSelectedHtmlFile(null);
+        }
+    }, [formData.tipoParametro]);
 
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
-        if (!file) return;
+        if(!file) return;
 
-        if (!file.name.endsWith(".html")) {
-            showToast("Por favor selecciona un archivo HTML válido.", "error");
+        if(!file.name.toLowerCase().endsWith(".html")){
+            showToast("Por favor selecciona un archivo HTML válido.");
             return;
         }
 
@@ -96,13 +123,11 @@ const ParametrosFrm = ({ Editing }: ParametersProps) => {
 
         const reader = new FileReader();
         reader.onload = (e) => {
-            const htmlContent = e.target?.result as string;
-            setPreviewHtml(htmlContent); // 🔥 para mostrar vista previa en vivo
-        };
-        reader.readAsText(file);
-    };
-
-
+            const htmlContent = (e.target?.result as string) ?? "";
+            setPreviewHtml(htmlContent);
+        }
+        reader.readAsText(file, "utf-8")
+    }
 
     const handleCancel = () => {
         navigate("/dashboard/admin/parametros/general");
