@@ -190,8 +190,6 @@ const PqrData = () => {
 
       const requiereAnexo = eventoSeleccionado?.obligandoAnexo === true;
 
-     
-
       if (descripcion.trim().length < 6) {
         showToast("La descripción debe tener al menos 6 caracteres");
         hideLoading();
@@ -472,13 +470,6 @@ const PqrData = () => {
                     <span>Analizar con Agente IA</span>
                   </div>
                 )}
-
-                {/* <button
-                  type="submit"
-                 
-                >
-                 
-                </button> */}
               </div>
               <div>
                 <textarea

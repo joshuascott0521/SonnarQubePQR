@@ -410,17 +410,13 @@ interface ModalRespuestaIAProps {
 // </div>
 // `;
 // console.log(plantillaHTML);
-const RespuestaIA = ({
-  isOpen,
-  onClose,
-  numeroRadicado,
-  pqrData,
-}: ModalRespuestaIAProps) => {
+const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
   const { showLoading, hideLoading } = useLoading();
 
   const [respuesta, setRespuesta] = useState<AnalisisIA | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [plantillaHTML, setPlantillaHTML] = useState<string>("");
+  //CODIFICA Y DECODIFICA EN BASE64 LO QUE LE PASES
   function base64Converter(value: string, mode: "encode" | "decode"): string {
     try {
       if (mode === "encode") {
@@ -447,7 +443,7 @@ const RespuestaIA = ({
       return "";
     }
   }
-
+  //OBTENER ID DE USUARIO EN LOCALSTORAGE
   const getUsuarioId = (): string => {
     const userData = localStorage.getItem("userData");
     if (!userData) return "";
@@ -458,13 +454,13 @@ const RespuestaIA = ({
       return "";
     }
   };
-
+  // OBTIENE LA RESPUESTA DE LA IA
   const fetchRespuesta = async () => {
     showLoading("Procesando información...");
 
     if (!pqrData) return null;
 
-    console.log("DATA DE PQR", pqrData);
+    // console.log("DATA DE PQR", pqrData);
     const idUser = getUsuarioId();
 
     try {
@@ -473,7 +469,7 @@ const RespuestaIA = ({
         usuarioId: idUser.toString(),
       };
 
-      console.log(data);
+      // console.log(data);
       setError(null);
 
       const res = await IA.generarRespuestaIA(data);
@@ -489,7 +485,7 @@ const RespuestaIA = ({
           "decode"
         );
 
-        console.log("✅ HTML decodificado:", HtmlEditable);
+        // console.log("✅ HTML decodificado:", HtmlEditable);
         setPlantillaHTML(HtmlEditable);
 
         // Retornar el HTML
@@ -508,10 +504,44 @@ const RespuestaIA = ({
       return null;
     }
   };
+  //REFINA LA RESPUESTA DE LA IA
+  const refinarRespuestaIA = async (ajusteIA: string) => {
+    showLoading("Procesando información...");
+
+    // console.log("RESPUESTA DEL INPUT🤖🤖", ajusteIA);
+    try {
+      const idUser = getUsuarioId();
+      setAjusteIA("");
+
+      const data = {
+        pqrId: pqrData?.id,
+        usuarioId: idUser?.toString(),
+        newContextPromt: ajusteIA,
+      };
+      const res = await IA.refinarRespuestaIA(data);
+      if (res.success) {
+        hideLoading(); // Decodificar HTML
+        const HtmlEditable = base64Converter(
+          res.data.respuestaBody ?? "",
+          "decode"
+        );
+        setPlantillaHTML(HtmlEditable);
+        setAjusteIA("");
+        console.log("🐦‍🔥🐦‍🔥🐦‍🔥", HtmlEditable);
+        console.log(res.data);
+        return HtmlEditable;
+      }
+    } catch (error) {
+      setAjusteIA("");
+      hideLoading();
+
+      console.log(error);
+    }
+  };
   useEffect(() => {
     (async () => {
       const html = await fetchRespuesta();
-      console.log("🫠🫠🫠", html);
+      // console.log("🫠🫠🫠", html);
 
       if (html) {
         setPlantillaHTML(html);
@@ -521,6 +551,8 @@ const RespuestaIA = ({
 
   // Se ejecuta cuando se abre la vista/modal y hay un PQR válido
   useEffect(() => {
+    setAjusteIA("");
+
     if (isOpen && pqrData) {
       fetchRespuesta();
     }
@@ -701,7 +733,6 @@ const RespuestaIA = ({
   };
 
   if (!isOpen) return null;
-  // En RespuestaIA.tsx
 
   const handleSave = () => {
     setIsEditable(false);
@@ -738,7 +769,10 @@ const RespuestaIA = ({
                       className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm resize-none h-8 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
                   </div>
-                  <button className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-sm font-medium">
+                  <button
+                    onClick={() => refinarRespuestaIA(ajusteIA)}
+                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-sm font-medium"
+                  >
                     <Sparkles className="w-4 h-4" />
                     Enviar
                   </button>
@@ -905,7 +939,7 @@ const RespuestaIA = ({
           </div>
 
           {/* Content */}
-          <div className="overflow-y-hidden bg-gray-100 flex-grow max-h-[926px]">
+          <div className=" bg-gray-100 flex-grow ">
             {/* Asunto y Action Buttons */}
             {/* <div className="px-6 py-4">
               <div className="bg-white p-4 rounded-full">
@@ -959,7 +993,7 @@ const RespuestaIA = ({
             </div>
 
             {/* Document Content */}
-            <div className="mx-6 mb-6 bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden h-max">
+            <div className="mx-6 bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden h-max max-h-[500px] mb-[11px]">
               <LexicalComposer initialConfig={initialConfig}>
                 <div className="relative">
                   {isEditable && (
