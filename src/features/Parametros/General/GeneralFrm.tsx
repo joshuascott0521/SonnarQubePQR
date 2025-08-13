@@ -9,6 +9,7 @@ import { ParametersServices } from "../../../services/pqrServices";
 import { showToast } from "../../../utils/toastUtils";
 import { FloatingLabel } from "../../../components/shared/FloatingLabel";
 import { FloatingSelect } from "../../../components/shared/FloatingSelect";
+import { EliminarEmojis } from "../../../utils/EliminarEmojis";
 
 
 
@@ -217,7 +218,7 @@ const ParametrosFrm = ({ Editing }: ParametersProps) => {
                     </div>
                     <div className="">
                         <FloatingLabel
-                            id="documento"
+                            id="descripción"
                             label="Descripción"
                             className="w-full"
                             value={formData.descripcion}
@@ -244,19 +245,24 @@ const ParametrosFrm = ({ Editing }: ParametersProps) => {
                         )}
 
                         {formData.tipoParametro === "String" && (
-                            <FloatingLabel
-                                id="texto"
-                                label="Texto"
-                                type="text"
-                                className="w-full"
-                                value={formData.valorString || ""}
-                                onChange={(e) =>
-                                    setFormData((prev) => ({ ...prev, valorString: e.target.value }))
-                                }
-                            />
+                            <div className="col-span-2">
+                                <textarea
+                                    id="texto"
+                                    name="texto"
+                                    value={formData.valorString || ""}
+                                    onChange={(e) => {
+                                        const sinEmojis = EliminarEmojis(e.target.value);
+                                        setFormData((prev) => ({
+                                            ...prev,
+                                            valorString: sinEmojis,
+                                        }));
+                                    }}
+                                    rows={8}
+                                    placeholder="Texto"
+                                    className="w-full border rounded-lg px-3 py-3 text-sm resize-none overflow-y-auto focus:outline-none focus:ring-2 border-gray-300 focus:ring-green-400 "
+                                />
+                            </div>
                         )}
-
-
                         {formData.tipoParametro === "Int" && (
                             <FloatingLabel
                                 id="numero"

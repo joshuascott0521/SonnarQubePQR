@@ -222,7 +222,7 @@ export interface Usuario {
   documento: string;
   nombre: string;
   tipoUsuId?: string;
-  tipoUsuNombre?: string;
+  tipoUsuarioNombre?: string;
   role?: string;
   email: string;
   celular: string;
@@ -414,8 +414,10 @@ export interface Templates {
   NombreTipoPQR?: string | null;
   TipoPQRId: string;
   Subtipo?: string | null;
+  TipoPlantilla: string;
   PalabrasClave: string[];
-  Normatividad: string;
+  NormatividadTxtFile?: string | null;
+  NormatividadHTML?: string | null;
   Observaciones: string;
   NombreDependencia?: string | null;
   DependenciaId: number | null;

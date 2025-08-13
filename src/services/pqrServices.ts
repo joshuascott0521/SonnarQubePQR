@@ -524,12 +524,12 @@ export const UsersServices = {
       const formData = new FormData();
       const cambiosPermitidos = ["Id", "Documento", "Nombre", "Email", "Celular"];
       for (const [key, value] of Object.entries(funcionario)) {
-        if(cambiosPermitidos.includes(key) && value !== undefined && value !== null){
+        if (cambiosPermitidos.includes(key) && value !== undefined && value !== null) {
           formData.append(key, value.toString());
         };
       };
 
-      if(firma){
+      if (firma) {
         formData.append("FirmaArchivo", firma);
       };
 
@@ -539,12 +539,12 @@ export const UsersServices = {
         }
       });
 
-      return{
+      return {
         success: true,
         data: response.data
       }
     } catch (error: any) {
-      return{
+      return {
         success: false,
         data: {} as Usuario,
         error: error.response?.data?.message || "Error al actualizar perfil",
@@ -914,15 +914,10 @@ export const ParametersServices = {
 };
 
 export const TemplatesServices = {
-  createTemplate: async (
-    queryParams: URLSearchParams,
-    formData: FormData
-  ): Promise<ApiResponse<string>> => {
+  createTemplate: async (formData: FormData): Promise<ApiResponse<string>> => {
     try {
-      const url = `/PlantillaRespuestaPQR/Create?${queryParams.toString()}`;
-
-      const response = await apiClient.post(url, formData, {
-        headers: { "Content-Type": "multipart/form-data" },
+      const response = await apiClient.post("/PlantillaRespuestaPQR/Create", formData, {
+        // Deja que axios/navegador establezca Content-Type con boundary correcto
         transformResponse: [
           (data) => {
             try {
@@ -942,10 +937,11 @@ export const TemplatesServices = {
       return {
         success: false,
         data: "",
-        error: error.response?.data?.mensaje || "Error al crear la plantilla",
+        error: error.response?.data?.message || "Error al crear Plantilla",
       };
     }
   },
+
 
   getByPage: async (
     page: number,

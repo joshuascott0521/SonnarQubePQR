@@ -182,11 +182,7 @@ const PqrData = () => {
 
       const requiereAnexo = eventoSeleccionado?.obligandoAnexo === true;
 
-      if (eventoAsignar && archivos.length === 0) {
-        showToast("Debe adjuntar al menos un archivo para el evento 'Asignar'");
-        hideLoading();
-        return;
-      }
+     
 
       if (descripcion.trim().length < 6) {
         showToast("La descripción debe tener al menos 6 caracteres");
@@ -458,7 +454,7 @@ const PqrData = () => {
                   </div>
                 )}
 
-                {eventoSeleccionado?.nombre === "Analisis Agente IA" && (
+                {eventoSeleccionado?.nombre === "Analizar con agente IA" && (
                   <div
                     className="ml-auto bg-blue-500 hover:bg-blue-700 text-white text-lg rounded-lg px-[20px] py-[5px] flex items-center gap-2 cursor-pointer"
                     onClick={() => clickIA()}

@@ -53,22 +53,17 @@ export const VistaPerfil = () => {
 
   const handleArchivo = (e: React.ChangeEvent<HTMLInputElement>) => {
     const archivo = e.target.files?.[0];
-
     if (!archivo) return;
-
     const maxSizeMB = 3;
     const maxSizeBytes = maxSizeMB * 1024 * 1024;
-
     if (archivo.size > maxSizeBytes) {
       showToast("La firma supera los 3 MB. Por favor usa una imagen más liviana.");
       return;
     }
-
     if (!archivo.type.startsWith("image/png")) {
       showToast("Solamente se permiten archivos PNG");
       return;
     }
-
     const reader = new FileReader();
     reader.onloadend = () => {
       const firmaBase64 = reader.result as string;
