@@ -204,7 +204,7 @@ const NotificationForm: React.FC<NotificationFormProps> = ({
               Tipo de medio:
             </label>
             <FloatingSelectLP
-              className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors text-sm h-8 ${
+              className={`w-full text-sm h-8 ${
                 errors.medio ? "border-red-500 bg-red-50" : "border-gray-300"
               }`}
               value={formData.medio}
@@ -243,13 +243,12 @@ const NotificationForm: React.FC<NotificationFormProps> = ({
                 }
               }}
               placeholder=""
-              className={` h-8 w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors text-sm ${
+              className={` h-8 w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent focus:outline-none transition-colors text-sm ${
                 errors.destinatario
                   ? "border-red-500 bg-red-50"
                   : "border-gray-300"
               }`}
             />
-
             {/* {errors.destinatario && (
               <p className="text-xs text-red-600">{errors.destinatario}</p>
             )} */}
@@ -266,7 +265,7 @@ const NotificationForm: React.FC<NotificationFormProps> = ({
               onChange={(e) =>
                 handleInputChange("destinatarioDocumento", e.target.value)
               }
-              className={` h-8 w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors text-sm ${
+              className={` h-8 w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent focus:outline-none transition-colors text-sm ${
                 errors.destinatarioDocumento
                   ? "border-red-500 bg-red-50"
                   : "border-gray-300"
@@ -291,7 +290,7 @@ const NotificationForm: React.FC<NotificationFormProps> = ({
                 handleInputChange("destinatarioNombre", e.target.value)
               }
               placeholder=""
-              className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors text-sm h-8 ${
+              className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent focus:outline-none transition-colors text-sm h-8 ${
                 errors.destinatarioNombre
                   ? "border-red-500 bg-red-50"
                   : "border-gray-300"
@@ -320,6 +319,7 @@ const NotificationForm: React.FC<NotificationFormProps> = ({
                 handleInputChange("destinatarioCalidad", value)
               }
               options={calidadOptions}
+              placeholder="Selecciona una opción"
             />
             {/* {errors.destinatarioCalidad && (
               <p className="text-xs text-red-600">
