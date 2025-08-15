@@ -43,6 +43,8 @@ import { ModalSellado } from "./ModalSellado";
 import type { AnalisisIA, DetallePqr } from "../../interfaces/pqrInterfaces";
 import { SkeletorDocIA } from "./SkeletorDocIA";
 import ModalOtpIA from "./ModalOtpIA";
+import { ImageNode } from "../../Plugins/ImageNode";
+import { SvgNode } from "../../Plugins/SvgNode";
 // import { base64Converter } from "../../utils/base64";
 
 interface ModalRespuestaIAProps {
@@ -51,6 +53,47 @@ interface ModalRespuestaIAProps {
   numeroRadicado?: string;
   pqrData?: DetallePqr;
 }
+
+/*=================== Funciones B64 -> HTML / HTML -> B64 ===================*/
+// ====> Funcion para normalizar la Base 64
+function normalizeB64(input: string) {
+  const s = input.trim().replace(/^data:.*?;base64,/, "").replace(/\s/g, "");
+  return s.replace(/-/g, "+").replace(/_/g, "/");
+};
+
+// ====> Funcion para pasar de Base 64 a HTML Utf-8
+function base64ToUtf8Html(b64: string): string {
+  try {
+    const clean = normalizeB64(b64);
+    const binary = atob(clean);
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    return new TextDecoder("utf-8").decode(bytes);
+  } catch {
+    return "";
+  }
+}
+
+function utf8HtmlToBase64(html: string): string {
+  const bytes = new TextEncoder().encode(html);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function inlineSvgToImg(html: string): string {
+  // reemplaza cada bloque <svg>...</svg> por <img src="data:image/svg+xml;base64,...">
+  return html.replace(/<svg[\s\S]*?<\/svg>/gi, (svg) => {
+    const utf8 = new TextEncoder().encode(svg);
+    let bin = "";
+    for (let i = 0; i < utf8.length; i++) bin += String.fromCharCode(utf8[i]);
+    const b64 = btoa(bin);
+    return `<img src="data:image/svg+xml;base64,${b64}" alt="firma" />`;
+  });
+}
+
+
+
+/*==========================================================================*/
 
 const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
   const [, setRespuesta] = useState<AnalisisIA | null>(null);
@@ -61,7 +104,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
   const [loading, setLoading] = useState(true);
 
   //CODIFICA Y DECODIFICA EN BASE64 LO QUE LE PASES
-  function base64Converter(value: string, mode: "encode" | "decode"): string {
+  /*function base64Converter(value: string, mode: "encode" | "decode"): string {
     try {
       if (mode === "encode") {
         return btoa(
@@ -86,7 +129,8 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
       );
       return "";
     }
-  }
+  }*/
+
   //OBTENER ID DE USUARIO EN LOCALSTORAGE
   const getUsuarioId = (): string => {
     const userData = localStorage.getItem("userData");
@@ -124,10 +168,10 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
         setrespuestaId(res.data.id ?? "");
 
         // Decodificar HTML
-        const HtmlEditable = base64Converter(
-          res.data.respuestaBody ?? "",
-          "decode"
-        );
+        const HtmlEditableRaw = base64ToUtf8Html(res.data.respuestaBody ?? "");
+        const HtmlEditable = inlineSvgToImg(HtmlEditableRaw);
+        setPlantillaHTML(HtmlEditable);
+
 
         // console.log("✅ HTML decodificado:", HtmlEditable);
         setPlantillaHTML(HtmlEditable);
@@ -162,10 +206,10 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
       };
       const res = await IA.refinarRespuestaIA(data);
       if (res.success) {
-        const HtmlEditable = base64Converter(
-          res.data.respuestaBody ?? "",
-          "decode"
-        );
+        const HtmlEditableRaw = base64ToUtf8Html(res.data.respuestaBody ?? "");
+        const HtmlEditable = inlineSvgToImg(HtmlEditableRaw);
+        setPlantillaHTML(HtmlEditable);
+
         setPlantillaHTML(HtmlEditable);
         setAjusteIA("");
         console.log("🐦‍🔥🐦‍🔥🐦‍🔥", HtmlEditable);
@@ -372,6 +416,8 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
       CodeHighlightNode,
       AutoLinkNode,
       LinkNode,
+      ImageNode,
+      SvgNode,
     ],
   };
 
@@ -390,7 +436,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
     }
 
     const htmlContent = captureRef.current?.getHtml?.();
-    const HtmlEditable = base64Converter(htmlContent ?? "", "encode");
+    const HtmlEditable = utf8HtmlToBase64(htmlContent ?? "");
 
     const data = {
       pqrId: pqrData?.id,
@@ -553,7 +599,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               </div>
               <div className="justify-self-center">
                 <button
-                  onClick={() => {}}
+                  onClick={() => { }}
                   className="flex items-center gap-2 px-4 text-white py-2 bg-blue-600 rounded-md hover:bg-blue-700 text-sm font-medium"
                 >
                   <Paperclip className="w-4 h-4" />
@@ -618,9 +664,8 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               <div className="flex flex-col items-center gap-2 z-10">
                 <div
                   className={`w-14 h-14 rounded-full flex items-center justify-center
-                      ${
-                        step >= 0 ? "bg-blue-600" : "bg-gray-400"
-                      } transition-colors`}
+                      ${step >= 0 ? "bg-blue-600" : "bg-gray-400"
+                    } transition-colors`}
                 >
                   <FileText className="w-7 h-7 text-white" />
                 </div>
@@ -632,9 +677,8 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               <div className="flex flex-col items-center gap-2 z-10">
                 <div
                   className={`w-14 h-14 rounded-full flex items-center justify-center
-                      ${
-                        step >= 1 ? "bg-blue-600" : "bg-gray-400"
-                      } transition-colors`}
+                      ${step >= 1 ? "bg-blue-600" : "bg-gray-400"
+                    } transition-colors`}
                 >
                   <Edit3 className="w-7 h-7 text-white" />
                 </div>
@@ -646,9 +690,8 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               <div className="flex flex-col items-center gap-2 z-10">
                 <div
                   className={`w-14 h-14 rounded-full flex items-center justify-center
-                      ${
-                        step >= 2 ? "bg-blue-600" : "bg-gray-400"
-                      } transition-colors`}
+                      ${step >= 2 ? "bg-blue-600" : "bg-gray-400"
+                    } transition-colors`}
                 >
                   <Stamp className="w-7 h-7 text-white" />
                 </div>
@@ -729,7 +772,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
           <ModalSellado
             isOpen={isConfirmModalOpen}
             onClose={() => setIsConfirmModalOpen(false)}
-            onBack={() => {}}
+            onBack={() => { }}
             onConfirm={() => {
               showToast("Documento sellado exitosamente", "success");
               setIsConfirmModalOpen(false);
