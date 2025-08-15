@@ -71,6 +71,10 @@ function App() {
           </Route>
 
           <Route element={<PrivateRoute />}>
+            <Route
+              path="*"
+              element={<Navigate to="/dashboard/statistic" replace />}
+            />
             <Route path="/dashboard" element={<Dashboard />}>
               <Route path="statistic" element={<Metricas />} />
               <Route path="my-profile" element={<VistaPerfil />} />

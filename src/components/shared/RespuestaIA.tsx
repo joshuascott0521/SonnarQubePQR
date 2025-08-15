@@ -38,11 +38,12 @@ import CapturePlugin, {
 } from "../../Plugins/CapturePlugin";
 import { IA, PqrServices } from "../../services/pqrServices";
 import { showToast } from "../../utils/toastUtils";
-import ModalOtp from "./ModalOtp";
 import { ModalSelectFirma } from "./ModalSelectFirma";
 import { ModalSellado } from "./ModalSellado";
 import type { AnalisisIA, DetallePqr } from "../../interfaces/pqrInterfaces";
 import { SkeletorDocIA } from "./SkeletorDocIA";
+import ModalOtpIA from "./ModalOtpIA";
+// import { base64Converter } from "../../utils/base64";
 
 interface ModalRespuestaIAProps {
   isOpen: boolean;
@@ -55,6 +56,8 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
   const [, setRespuesta] = useState<AnalisisIA | null>(null);
   const [, setError] = useState<string | null>(null);
   const [plantillaHTML, setPlantillaHTML] = useState<string>("");
+  const [respuestaId, setrespuestaId] = useState<string>("");
+
   const [loading, setLoading] = useState(true);
 
   //CODIFICA Y DECODIFICA EN BASE64 LO QUE LE PASES
@@ -118,6 +121,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
       if (res.success) {
         // Guardar la respuesta completa en estado
         setRespuesta(res.data);
+        setrespuestaId(res.data.id ?? "");
 
         // Decodificar HTML
         const HtmlEditable = base64Converter(
@@ -284,15 +288,15 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
     setSolicitudFuncionario(funcionario);
   };
 
-  const handleCancelSignatureRequest = () => {
-    if (!solicitudFirmaActiva) {
-      showToast("No hay solicitud de firma para cancelar.");
-      return;
-    }
-    setSolicitudFirmaActiva(false);
-    setSolicitudFuncionario(null);
-    showToast("Solicitud de firma cancelada", "success");
-  };
+  // const handleCancelSignatureRequest = () => {
+  //   if (!solicitudFirmaActiva) {
+  //     showToast("No hay solicitud de firma para cancelar.");
+  //     return;
+  //   }
+  //   setSolicitudFirmaActiva(false);
+  //   setSolicitudFuncionario(null);
+  //   showToast("Solicitud de firma cancelada", "success");
+  // };
 
   const theme: EditorThemeClasses = {
     ltr: css({ textAlign: "left" }),
@@ -372,23 +376,46 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
   };
 
   if (!isOpen) return null;
-
-  const handleSave = () => {
+  const handleSave = async () => {
     setIsEditable(false);
 
-    // --- PASO DE DEPURACIÓN ---
     if (captureRef.current) {
-      const editorStateJSON = captureRef.current.getEditorState().toJSON();
-      console.log(
-        "Estado del editor (JSON):",
-        JSON.stringify(editorStateJSON, null, 2)
-      );
+      setLoading(true);
+
+      // const editorStateJSON = captureRef.current.getEditorState().toJSON();
+      // console.log(
+      //   "Estado del editor (JSON):",
+      //   JSON.stringify(editorStateJSON, null, 2)
+      // );
     }
 
     const htmlContent = captureRef.current?.getHtml?.();
-    const texto = String(htmlContent);
+    const HtmlEditable = base64Converter(htmlContent ?? "", "encode");
 
-    console.log("RESPUESTA EN HTML:", texto);
+    const data = {
+      pqrId: pqrData?.id,
+      nuevoRespuestaBody: HtmlEditable,
+    };
+
+    try {
+      const res = await IA.crearRespuestaManual(data);
+      console.log("🪬🪬🪬|", res);
+
+      // Si la API devuelve { mensaje: "...", respuestaId: "..." }
+      console.log(res.success);
+      if (res.success) {
+        showToast("Respuesta Guardada.", "success");
+      }
+    } catch (error) {
+      showToast("Error al guardar respuesta.", "error");
+
+      console.error(error);
+    } finally {
+      fetchRespuesta();
+      setLoading(false);
+    }
+
+    console.log("RESPUESTA EN HTML:", HtmlEditable);
   };
 
   const renderFooter = () => {
@@ -480,7 +507,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                       Eliminar Firma
                     </button>
                   )}
-                  {!solicitudFirmaActiva ? (
+                  {/* {!solicitudFirmaActiva ? (
                     <button
                       onClick={() => setIsSelectModalOpen(true)}
                       className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition disabled:bg-gray-400 disabled:cursor-not-allowed"
@@ -496,7 +523,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                       <Trash2 className="w-4 h-4" />
                       Eliminar solicitud
                     </button>
-                  )}
+                  )} */}
                 </div>
               </div>
               <div className="justify-self-end">
@@ -686,12 +713,13 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
             </div>
           </div>
           {renderFooter()}
-          <ModalOtp
+          <ModalOtpIA
             isOpen={isOtpModalOpen}
             onClose={() => setIsOtpModalOpen(false)}
             onSign={handleSign}
             otpError={otpError}
             setOtpError={setOtpError}
+            respuestaId={respuestaId}
           />
           <ModalSelectFirma
             isOpen={isSelectModalOpen}

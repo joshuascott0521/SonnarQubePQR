@@ -414,6 +414,7 @@ export const PqrServices = {
       };
     }
   },
+
   validateOtp: async (
     usuarioId: string,
     otp: number
@@ -691,12 +692,88 @@ export const ClientesServices = {
     }
   },
 };
+export const FirmarIA = {
+  generateOtpIA: async (
+    usuarioId: string,
+    respuestaId: string
+  ): Promise<ApiResponse<string>> => {
+    try {
+      const response = await apiClient.post("/api/Firma/iniciar", {
+        usuarioId: usuarioId,
+        respuestaId: respuestaId,
+      });
+      return {
+        success: true,
+        data: response.data,
+      };
+    } catch (error: any) {
+      return {
+        success: false,
+        data: "",
+        error: error.response?.data?.message || "Error al generar codigo OTP",
+      };
+    }
+  },
+  ConfirmarFirma: async (
+    firmaId: number,
+    codigoOTP: string
+  ): Promise<ApiResponse<string>> => {
+    try {
+      const response = await apiClient.post("/api/Firma/confirmar", {
+        firmaId: firmaId,
+        codigoOTP: codigoOTP,
+      });
+      return {
+        success: true,
+        data: response.data,
+      };
+    } catch (error: any) {
+      return {
+        success: false,
+        data: "",
+        error: error.response?.data?.message || "Error al generar codigo OTP",
+      };
+    }
+  },
+  AnularFirma: async (
+    firmaId: number,
+    usuarioId: string,
+    motivo?: string
+  ): Promise<ApiResponse<string>> => {
+    try {
+      const response = await apiClient.put("/api/Firma/Anular", {
+        firmaId: firmaId,
+        motivo: motivo,
+        usuarioId: usuarioId,
+      });
+      return {
+        success: true,
+        data: response.data,
+      };
+    } catch (error: any) {
+      return {
+        success: false,
+        data: "",
+        error: error.response?.data?.message || "Error al generar codigo OTP",
+      };
+    }
+  },
+};
 export const IA = {
   resultadoIA: async (
     analisisIA: AnalisisIA
   ): Promise<ApiResponse<AnalisisIA>> => {
     const response = await apiClient.post(
       "api/IA/RealizarAnalisis",
+      analisisIA
+    );
+    return { success: true, data: response.data };
+  },
+  crearRespuestaManual: async (
+    analisisIA: AnalisisIA
+  ): Promise<ApiResponse<AnalisisIA>> => {
+    const response = await apiClient.put(
+      "api/IA/CrearRespuestaManual",
       analisisIA
     );
     return { success: true, data: response.data };

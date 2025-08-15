@@ -155,6 +155,8 @@ export interface ApiResponse<T> {
   success: boolean;
   data: T;
   message?: string;
+  mensaje?: string;
+
   error?: string;
 }
 
@@ -449,4 +451,6 @@ export type AnalisisIA = {
   promt?: string;
   usuarioId?: string; // exactamente como lo espera la API
   newContextPromt?: string;
+  nuevoRespuestaBody?: string;
+  // success?: boolean;
 };

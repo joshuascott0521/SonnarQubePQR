@@ -69,22 +69,22 @@ const PqrData = () => {
     return userStorage?.id || null;
   };
 
-  useEffect(() => {
-    const fetchPqr = async () => {
-      showLoading("Procesando información...");
-      try {
-        const result = await PqrServices.getById(id!);
-        if (result.success) {
-          setPqr(result.data);
-          hideLoading();
-        } else {
-          setError(result.error || "Error desconocido");
-        }
-      } catch (err) {
-        console.error(err);
+  const fetchPqr = async () => {
+    showLoading("Procesando información...");
+    try {
+      const result = await PqrServices.getById(id!);
+      if (result.success) {
+        setPqr(result.data);
+        hideLoading();
+      } else {
+        setError(result.error || "Error desconocido");
       }
-    };
-
+    } catch (err) {
+      console.error(err);
+    }
+  };
+  useEffect(() => {
+    fetchPqr();
     const fetchUsuarios = async () => {
       setLoadingUsuarios(true); // <-- Inicia la carga
       try {
@@ -167,6 +167,7 @@ const PqrData = () => {
         hideLoading();
         showToast("Análisis de IA realizado correctamente.", "success");
         console.log("Resultado IA:", response.data);
+        fetchPqr();
       } else {
         hideLoading();
         showToast("Error al realizar análisis con IA.");
@@ -176,6 +177,7 @@ const PqrData = () => {
       showToast("Ocurrió un error al ejecutar la IA.");
       console.error(error);
     } finally {
+      fetchPqr();
       fetchEventos();
     }
   };
