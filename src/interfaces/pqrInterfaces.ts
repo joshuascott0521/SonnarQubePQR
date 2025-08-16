@@ -258,6 +258,11 @@ export interface ParametersProps {
   Editing?: boolean;
 }
 
+export interface ValidationOtp {
+  exito: boolean;
+  mensaje: string;
+}
+
 export interface Password {
   id: string;
   passwordAntigua: string;
@@ -327,10 +332,6 @@ export interface Parameters {
   valorHtml: string | null;
 }
 
-export interface ValidationOtp {
-  exito: boolean;
-  mensaje: string;
-}
 
 export interface AlertaNotificacion {
   id: number;
@@ -439,7 +440,7 @@ export interface SolicitudFirmante {
   id: string;
   Nombre: string;
 }
-export type AnalisisIA = {
+export interface AnalisisIA {
   id?: string;
   pqrId?: string;
   estado?: string;
@@ -453,4 +454,9 @@ export type AnalisisIA = {
   newContextPromt?: string;
   nuevoRespuestaBody?: string;
   // success?: boolean;
-};
+}
+
+export interface OtpFirmaIA{
+  firmaId: number;
+  mensaje: string;
+}

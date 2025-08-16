@@ -2,10 +2,11 @@ import React, { useState, useRef, useEffect } from "react";
 import { X } from "lucide-react";
 import { FirmarIA } from "../../services/pqrServices";
 
+
 interface AuthorizationModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSign: (code: number) => void;
+  onSign: (firmaId: number, code: string) => void;
   otpError: string | null;
   setOtpError: (error: string | null) => void;
   respuestaId?: string;
@@ -26,6 +27,7 @@ const ModalOtpIA: React.FC<AuthorizationModalProps> = ({
   const [isGenerating, setIsGenerating] = useState(false);
   const [dotCount, setDotCount] = useState(1);
   const [canResend, setCanResend] = useState(false);
+  const [firmaId, setFirmaId] = useState<number>(0);
 
   useEffect(() => {
     if (!isGenerating) return;
@@ -57,6 +59,8 @@ const ModalOtpIA: React.FC<AuthorizationModalProps> = ({
 
       const call = await FirmarIA.generateOtpIA(usuid, respuestaId ?? "");
       if (!call.success) throw new Error(call.error);
+
+      setFirmaId(call.data.firmaId);
 
       setCode(["", "", "", ""]);
       setTimeLeft(300);
@@ -126,7 +130,7 @@ const ModalOtpIA: React.FC<AuthorizationModalProps> = ({
   const handleSign = () => {
     const fullCode = code.join("");
     if (fullCode.length === 4) {
-      onSign(Number(fullCode));
+      onSign(firmaId, fullCode);
     }
   };
 

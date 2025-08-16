@@ -20,6 +20,7 @@ import type {
   MedioNotificacion,
   Municipio,
   NotificacionDetalle,
+  OtpFirmaIA,
   Parameters,
   Password,
   Pqr,
@@ -696,7 +697,7 @@ export const FirmarIA = {
   generateOtpIA: async (
     usuarioId: string,
     respuestaId: string
-  ): Promise<ApiResponse<string>> => {
+  ): Promise<ApiResponse<OtpFirmaIA>> => {
     try {
       const response = await apiClient.post("/api/Firma/iniciar", {
         usuarioId: usuarioId,
@@ -709,7 +710,7 @@ export const FirmarIA = {
     } catch (error: any) {
       return {
         success: false,
-        data: "",
+        data: {} as OtpFirmaIA,
         error: error.response?.data?.message || "Error al generar codigo OTP",
       };
     }

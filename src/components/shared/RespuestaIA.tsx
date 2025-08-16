@@ -36,7 +36,7 @@ import EditablePlugin from "../../Plugins/EditablePlugin";
 import CapturePlugin, {
   type CapturePluginApi,
 } from "../../Plugins/CapturePlugin";
-import { IA, PqrServices } from "../../services/pqrServices";
+import { FirmarIA, IA } from "../../services/pqrServices";
 import { showToast } from "../../utils/toastUtils";
 import { ModalSelectFirma } from "./ModalSelectFirma";
 import { ModalSellado } from "./ModalSellado";
@@ -79,18 +79,6 @@ function utf8HtmlToBase64(html: string): string {
   for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
   return btoa(bin);
 }
-
-function inlineSvgToImg(html: string): string {
-  // reemplaza cada bloque <svg>...</svg> por <img src="data:image/svg+xml;base64,...">
-  return html.replace(/<svg[\s\S]*?<\/svg>/gi, (svg) => {
-    const utf8 = new TextEncoder().encode(svg);
-    let bin = "";
-    for (let i = 0; i < utf8.length; i++) bin += String.fromCharCode(utf8[i]);
-    const b64 = btoa(bin);
-    return `<img src="data:image/svg+xml;base64,${b64}" alt="firma" />`;
-  });
-}
-
 
 
 /*==========================================================================*/
@@ -169,15 +157,15 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
 
         // Decodificar HTML
         const HtmlEditableRaw = base64ToUtf8Html(res.data.respuestaBody ?? "");
-        const HtmlEditable = inlineSvgToImg(HtmlEditableRaw);
-        setPlantillaHTML(HtmlEditable);
+        setPlantillaHTML(HtmlEditableRaw);
+
 
 
         // console.log("✅ HTML decodificado:", HtmlEditable);
-        setPlantillaHTML(HtmlEditable);
+        setPlantillaHTML(HtmlEditableRaw);
 
         // Retornar el HTML
-        return HtmlEditable;
+        return HtmlEditableRaw;
       } else {
         setError(res.message || "Ocurrió un error al obtener la respuesta");
         return null;
@@ -207,14 +195,14 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
       const res = await IA.refinarRespuestaIA(data);
       if (res.success) {
         const HtmlEditableRaw = base64ToUtf8Html(res.data.respuestaBody ?? "");
-        const HtmlEditable = inlineSvgToImg(HtmlEditableRaw);
-        setPlantillaHTML(HtmlEditable);
+        setPlantillaHTML(HtmlEditableRaw);
 
-        setPlantillaHTML(HtmlEditable);
+
+        setPlantillaHTML(HtmlEditableRaw);
         setAjusteIA("");
-        console.log("🐦‍🔥🐦‍🔥🐦‍🔥", HtmlEditable);
+        console.log("🐦‍🔥🐦‍🔥🐦‍🔥", HtmlEditableRaw);
         console.log(res.data);
-        return HtmlEditable;
+        return HtmlEditableRaw;
       }
     } catch (error) {
       setAjusteIA("");
@@ -301,21 +289,22 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
       componente.
     */
   }
-  const handleSign = (otp: number) => {
-    const validation = async () => {
-      try {
-        const response = await PqrServices.validateOtp(usuid, otp);
-        if (!response.success) throw new Error(response.error);
-        showToast(response.data.mensaje, "success");
-        setOtpError(null);
-        setIsOtpModalOpen(false);
-        setFirmado(true);
-      } catch (err) {
-        console.error("Error al validar otp:", err);
-        setOtpError("El código ingresado es incorrecto.");
-      }
-    };
-    validation();
+  const handleSign = async (firmaId: number, otp: string) => {
+    try {
+      const response = await FirmarIA.ConfirmarFirma(firmaId, otp);
+      if (!response.success) throw new Error(response.error);
+
+      setOtpError(null);
+      setIsOtpModalOpen(false);
+      setFirmado(true);
+
+      await fetchRespuesta();
+
+      showToast("Firma verificada. Documento actualizado con la última proyección de IA.", "success");
+    } catch (err) {
+      console.error("Error al validar otp:", err);
+      setOtpError("El código ingresado es incorrecto.");
+    }
   };
 
   const handleDeleteSign = () => {

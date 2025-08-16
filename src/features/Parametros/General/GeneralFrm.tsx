@@ -151,22 +151,20 @@ const ParametrosFrm = ({ Editing }: ParametersProps) => {
             formDataToSend.append("Descripcion", formData.descripcion);
             formDataToSend.append("TipoParametro", formData.tipoParametro);
 
-            if (formData.valorString !== null)
-                formDataToSend.append("ValorString", formData.valorString);
-            if (formData.valorInt !== null)
-                formDataToSend.append("ValorInt", formData.valorInt.toString());
-            if (formData.valorDecimal !== null)
-                formDataToSend.append("ValorDecimal", formData.valorDecimal.toString());
-            if (formData.valorDate !== null)
-                formDataToSend.append("ValorDate", formData.valorDate);
-            if (formData.valorBool !== null)
-                formDataToSend.append("ValorBool", formData.valorBool.toString());
-            if (formData.valorImgUrl !== null)
-                formDataToSend.append("ValorImgUrl", formData.valorImgUrl);
+            if (formData.valorString) formDataToSend.append("ValorString", formData.valorString);
+            if (formData.valorImgUrl) formDataToSend.append("ValorImgUrl", formData.valorImgUrl);
 
-            if (selectedHtmlFile) {
-                formDataToSend.append("HtmlFile", selectedHtmlFile);
-            }
+
+            if (formData.valorInt != null) formDataToSend.append("ValorInt", String(formData.valorInt));
+            if (formData.valorDecimal != null) formDataToSend.append("ValorDecimal", String(formData.valorDecimal));
+
+            if (formData.valorDate) formDataToSend.append("ValorDate", formData.valorDate);
+
+            if (typeof formData.valorBool === "boolean") formDataToSend.append("ValorBool", String(formData.valorBool));
+            
+
+            if (selectedHtmlFile) formDataToSend.append("HtmlFile", selectedHtmlFile);
+            
 
             let response;
 
