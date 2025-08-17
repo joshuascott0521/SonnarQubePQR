@@ -57,9 +57,12 @@ interface ModalRespuestaIAProps {
 /*=================== Funciones B64 -> HTML / HTML -> B64 ===================*/
 // ====> Funcion para normalizar la Base 64
 function normalizeB64(input: string) {
-  const s = input.trim().replace(/^data:.*?;base64,/, "").replace(/\s/g, "");
+  const s = input
+    .trim()
+    .replace(/^data:.*?;base64,/, "")
+    .replace(/\s/g, "");
   return s.replace(/-/g, "+").replace(/_/g, "/");
-};
+}
 
 // ====> Funcion para pasar de Base 64 a HTML Utf-8
 function base64ToUtf8Html(b64: string): string {
@@ -79,7 +82,6 @@ function utf8HtmlToBase64(html: string): string {
   for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
   return btoa(bin);
 }
-
 
 /*==========================================================================*/
 
@@ -159,8 +161,6 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
         const HtmlEditableRaw = base64ToUtf8Html(res.data.respuestaBody ?? "");
         setPlantillaHTML(HtmlEditableRaw);
 
-
-
         // console.log("✅ HTML decodificado:", HtmlEditable);
         setPlantillaHTML(HtmlEditableRaw);
 
@@ -196,7 +196,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
       if (res.success) {
         const HtmlEditableRaw = base64ToUtf8Html(res.data.respuestaBody ?? "");
         setPlantillaHTML(HtmlEditableRaw);
-
+        setFirmado(res.data.estado ?? "");
 
         setPlantillaHTML(HtmlEditableRaw);
         setAjusteIA("");
@@ -270,7 +270,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
   const usuid = user?.id;
   if (!usuid) return null;
 
-  const [firmado, setFirmado] = useState(false);
+  const [firmado, setFirmado] = useState("");
   const [solicitudFirmaActiva, setSolicitudFirmaActiva] = useState(false);
   const [, setSolicitudFuncionario] = useState<string | null>(null);
 
@@ -296,11 +296,14 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
 
       setOtpError(null);
       setIsOtpModalOpen(false);
-      setFirmado(true);
+      // setFirmado(true);
 
       await fetchRespuesta();
 
-      showToast("Firma verificada. Documento actualizado con la última proyección de IA.", "success");
+      showToast(
+        "Firma verificada. Documento actualizado con la última proyección de IA.",
+        "success"
+      );
     } catch (err) {
       console.error("Error al validar otp:", err);
       setOtpError("El código ingresado es incorrecto.");
@@ -308,7 +311,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
   };
 
   const handleDeleteSign = () => {
-    setFirmado(false);
+    // setFirmado(false);
     showToast("Firma Eliminada");
   };
 
@@ -526,7 +529,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               </div>
               <div className="justify-self-center">
                 <div className="flex gap-3">
-                  {!firmado ? (
+                  {firmado === "Firmado" ? (
                     <button
                       onClick={() => setIsOtpModalOpen(true)}
                       className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition"
@@ -588,7 +591,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               </div>
               <div className="justify-self-center">
                 <button
-                  onClick={() => { }}
+                  onClick={() => {}}
                   className="flex items-center gap-2 px-4 text-white py-2 bg-blue-600 rounded-md hover:bg-blue-700 text-sm font-medium"
                 >
                   <Paperclip className="w-4 h-4" />
@@ -653,8 +656,9 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               <div className="flex flex-col items-center gap-2 z-10">
                 <div
                   className={`w-14 h-14 rounded-full flex items-center justify-center
-                      ${step >= 0 ? "bg-blue-600" : "bg-gray-400"
-                    } transition-colors`}
+                      ${
+                        step >= 0 ? "bg-blue-600" : "bg-gray-400"
+                      } transition-colors`}
                 >
                   <FileText className="w-7 h-7 text-white" />
                 </div>
@@ -666,8 +670,9 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               <div className="flex flex-col items-center gap-2 z-10">
                 <div
                   className={`w-14 h-14 rounded-full flex items-center justify-center
-                      ${step >= 1 ? "bg-blue-600" : "bg-gray-400"
-                    } transition-colors`}
+                      ${
+                        step >= 1 ? "bg-blue-600" : "bg-gray-400"
+                      } transition-colors`}
                 >
                   <Edit3 className="w-7 h-7 text-white" />
                 </div>
@@ -679,8 +684,9 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               <div className="flex flex-col items-center gap-2 z-10">
                 <div
                   className={`w-14 h-14 rounded-full flex items-center justify-center
-                      ${step >= 2 ? "bg-blue-600" : "bg-gray-400"
-                    } transition-colors`}
+                      ${
+                        step >= 2 ? "bg-blue-600" : "bg-gray-400"
+                      } transition-colors`}
                 >
                   <Stamp className="w-7 h-7 text-white" />
                 </div>
@@ -761,7 +767,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
           <ModalSellado
             isOpen={isConfirmModalOpen}
             onClose={() => setIsConfirmModalOpen(false)}
-            onBack={() => { }}
+            onBack={() => {}}
             onConfirm={() => {
               showToast("Documento sellado exitosamente", "success");
               setIsConfirmModalOpen(false);
