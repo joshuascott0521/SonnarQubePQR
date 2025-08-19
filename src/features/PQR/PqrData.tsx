@@ -74,13 +74,19 @@ const PqrData = () => {
     try {
       const result = await PqrServices.getById(id!);
       if (result.success) {
+        console.log(result);
+
         setPqr(result.data);
         hideLoading();
       } else {
         setError(result.error || "Error desconocido");
       }
     } catch (err) {
+      console.log(err);
+
       console.error(err);
+    } finally {
+      hideLoading();
     }
   };
   useEffect(() => {

@@ -35,6 +35,7 @@ import type {
   UsuarioAsignar,
   ValidationOtp,
 } from "../interfaces/pqrInterfaces";
+import { showToast } from "../utils/toastUtils";
 
 export interface GetPqrParams {
   funcionarioId?: string;
@@ -298,6 +299,10 @@ export const PqrServices = {
       const response = await apiClient.get(`/PQR/GetItemById/${id}`);
       return { success: true, data: response.data };
     } catch (error: any) {
+      if (error.status === 500) {
+        console.log(error);
+        showToast("El Pqr no existe..", "error");
+      }
       return {
         success: false,
         data: {} as Pqr,

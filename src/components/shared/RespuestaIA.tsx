@@ -475,7 +475,13 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                   </div>
                   <button
                     onClick={() => refinarRespuestaIA(ajusteIA)}
-                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-sm font-medium"
+                    disabled={loading || !ajusteIA.trim()} // 🔒 bloqueado mientras carga o si está vacío
+                    className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors
+    ${
+      loading || !ajusteIA.trim()
+        ? "bg-blue-400 cursor-not-allowed text-white"
+        : "bg-blue-600 hover:bg-blue-700 text-white"
+    }`}
                   >
                     <Sparkles className="w-4 h-4" />
                     Enviar
@@ -487,7 +493,13 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                 {isEditable ? (
                   <button
                     onClick={handleSave}
-                    className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors text-sm font-medium"
+                    disabled={loading}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors
+    ${
+      loading
+        ? "bg-green-400 cursor-not-allowed text-white"
+        : "bg-green-600 hover:bg-green-700 text-white"
+    }`}
                   >
                     <SquarePen className="w-4 h-4" />
                     Guardar
@@ -504,7 +516,13 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                 {!isEditable && (
                   <button
                     onClick={handleNext}
-                    className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors text-sm font-medium"
+                    disabled={loading}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors
+    ${
+      loading
+        ? "bg-green-400 cursor-not-allowed text-white"
+        : "bg-green-600 hover:bg-green-700 text-white"
+    }`}
                   >
                     Siguiente
                     <ArrowRight className="w-4 h-4" />
@@ -531,20 +549,21 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                 <div className="flex gap-3">
                   {firmado === "Firmado" ? (
                     <button
-                      onClick={() => setIsOtpModalOpen(true)}
-                      className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition"
-                    >
-                      Firmar
-                    </button>
-                  ) : (
-                    <button
                       onClick={handleDeleteSign}
                       className="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-red-700 transition"
                     >
                       <Trash2 className="w-4 h-4" />
                       Eliminar Firma
                     </button>
+                  ) : (
+                    <button
+                      onClick={() => setIsOtpModalOpen(true)}
+                      className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition"
+                    >
+                      Firmar
+                    </button>
                   )}
+
                   {/* {!solicitudFirmaActiva ? (
                     <button
                       onClick={() => setIsSelectModalOpen(true)}
