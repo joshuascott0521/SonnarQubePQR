@@ -25,6 +25,7 @@ import type {
   Password,
   Pqr,
   PqrCount,
+  SignResponse,
   SolicitudFirmante,
   SolicitudRequisitoDTO,
   Templates,
@@ -761,6 +762,36 @@ export const FirmarIA = {
         success: false,
         data: "",
         error: error.response?.data?.message || "Error al generar codigo OTP",
+      };
+    }
+  },
+  Sellar: async (RespuestaId: string, UsuarioId: string, Archivos: File[]): Promise<SignResponse> => {
+    try {
+      const formData = new FormData();
+      formData.append("RespuestaId", RespuestaId);
+      formData.append("UsuarioId", UsuarioId);
+      Archivos.forEach((archivo) => {
+        formData.append("Adjuntos", archivo);
+      });
+
+      const response = await apiClient.post(`api/Firma/Sellar`, formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        }
+      });
+
+      return response.data
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.mensaje ||
+        err?.message ||
+        "Error desconocido al sellar la respuesta.";
+      return {
+        success: false,
+        mensaje: "No se pudo sellar la respuesta",
+        pqrDetItem: 0,
+        estadoRespuesta: "Error",
+        error: msg,
       };
     }
   },

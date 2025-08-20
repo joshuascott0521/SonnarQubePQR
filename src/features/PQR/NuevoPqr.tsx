@@ -56,7 +56,6 @@ const NuevoPqr = () => {
     direccion: "",
     departamentoCod: 0,
     municipioCod: 0,
-    radicado: "",
     fecha: new Date().toISOString(),
     tipoPQRId: "",
     origen: "",
@@ -99,7 +98,6 @@ const NuevoPqr = () => {
           direccion: "",
           departamentoCod: 0,
           municipioCod: 0,
-          radicado: "",
           fecha: getLocalDate(),
           tipoPQRId: "",
           origen: "",
@@ -170,7 +168,7 @@ const NuevoPqr = () => {
       }
     };
 
-    const { documentoCliente, email, celular, radicado, asunto, descripcion } =
+    const { documentoCliente, email, celular, asunto, descripcion } =
       formData;
 
     validarCampo(
@@ -197,11 +195,6 @@ const NuevoPqr = () => {
       "El número de celular debe tener exactamente 10 dígitos."
     );
 
-    validarCampo(
-      "radicado",
-      radicado != null && radicado.trim() === "",
-      "Por favor ingresa el número de radicado."
-    );
 
     validarCampo(
       "asunto",
@@ -543,16 +536,7 @@ const NuevoPqr = () => {
 
             <h2 className="text-xl font-semibold my-2">Datos del PQR</h2>
             <div className="border-b-2 border-gray-300 mb-4" />
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <FloatingLabel
-                id="noRadicado"
-                label="No. Radicado"
-                className={`w-lg ${errores.radicado ? "border-red-500" : ""}`}
-                value={formData.radicado ?? ""}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, radicado: e.target.value }))
-                }
-              />
+            <div className="flex flex-row gap-5">
               <FloatingLabel
                 id="fecha"
                 label="Fecha"

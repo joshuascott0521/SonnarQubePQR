@@ -160,6 +160,14 @@ export interface ApiResponse<T> {
   error?: string;
 }
 
+export interface SignResponse{
+  success: boolean;
+  mensaje: string;
+  pqrDetItem: number;
+  estadoRespuesta: string;
+  error?: string;
+}
+
 export interface CrearPqrResponse {
   id: string;
   mensaje: string;

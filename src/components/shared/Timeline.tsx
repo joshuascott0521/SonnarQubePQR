@@ -60,9 +60,6 @@ export const Timeline: React.FC<TimelineProps> = ({ historial }) => {
     });
   };
 
-  const formatTime = (timeStr: string) => {
-    return timeStr;
-  };
 
   return (
     <div className="h-full bg-white rounded-xl shadow-lg p-5 ">
@@ -90,10 +87,6 @@ export const Timeline: React.FC<TimelineProps> = ({ historial }) => {
                       <div className="flex items-center space-x-1">
                         <Calendar className="h-4 w-4" />
                         <span>{formatDate(item.fecha)}</span>
-                      </div>
-                      <div className="flex items-center space-x-1">
-                        <Clock className="h-4 w-4" />
-                        <span>{formatTime(item.hora)}</span>
                       </div>
                     </div>
                   </div>

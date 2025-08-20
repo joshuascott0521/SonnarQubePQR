@@ -38,7 +38,7 @@ export const BusquedaCiudadana: React.FC<SearchFormProps> = ({ onSearch, loading
             <select
               value={searchType}
               onChange={(e) => setSearchType(e.target.value as 'pqr' | 'documento')}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent focus:outline-none transition-colors"
             >
               <option value="pqr">Número de PQR</option>
               <option value="documento">Documento de identidad</option>
@@ -55,7 +55,7 @@ export const BusquedaCiudadana: React.FC<SearchFormProps> = ({ onSearch, loading
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={searchType === 'pqr' ? 'Ej: PQR-2024-001234' : 'Ej: 1234567890'}
-                className="w-full px-4 py-3 pl-11 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
+                className="w-full px-4 py-3 pl-11 border border-gray-300 focus:outline-none rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
                 disabled={loading}
               />
               <Search className="absolute left-3 top-3.5 h-5 w-5 text-gray-400" />

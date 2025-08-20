@@ -201,7 +201,7 @@ export default function StepForm() {
           campo: "documentoCliente",
           condicion: () =>
             !formData.documentoCliente.trim() ||
-            formData.documentoCliente.length < 8,
+            formData.documentoCliente.length < 7,
           mensaje: "Por favor ingresa un documento válido (mínimo 8 dígitos).",
         },
         {
