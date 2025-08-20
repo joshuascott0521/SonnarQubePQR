@@ -45,7 +45,6 @@ import { SkeletorDocIA } from "./SkeletorDocIA";
 import ModalOtpIA from "./ModalOtpIA";
 import { ImageNode } from "../../Plugins/ImageNode";
 import { SvgNode } from "../../Plugins/SvgNode";
-// import { base64Converter } from "../../utils/base64";
 
 interface ModalRespuestaIAProps {
   isOpen: boolean;
@@ -55,7 +54,6 @@ interface ModalRespuestaIAProps {
 }
 
 /*=================== Funciones B64 -> HTML / HTML -> B64 ===================*/
-// ====> Funcion para normalizar la Base 64
 function normalizeB64(input: string) {
   const s = input
     .trim()
@@ -63,8 +61,6 @@ function normalizeB64(input: string) {
     .replace(/\s/g, "");
   return s.replace(/-/g, "+").replace(/_/g, "/");
 }
-
-// ====> Funcion para pasar de Base 64 a HTML Utf-8
 function base64ToUtf8Html(b64: string): string {
   try {
     const clean = normalizeB64(b64);
@@ -75,13 +71,48 @@ function base64ToUtf8Html(b64: string): string {
     return "";
   }
 }
-
 function utf8HtmlToBase64(html: string): string {
   const bytes = new TextEncoder().encode(html);
   let bin = "";
   for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
   return btoa(bin);
 }
+
+/*=================== Helpers de HTML e Estado ===================*/
+function ensureHtmlDoc(html: string) {
+  if (!html)
+    return "<!doctype html><html><head><meta charset='utf-8'></head><body></body></html>";
+  const hasHtml = /<html[\s\S]*?>/i.test(html);
+  if (hasHtml) return html;
+  return `<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <base href="${location.origin}/">
+  </head>
+  <body>${html}</body>
+</html>`;
+}
+
+// Estados válidos: Proyectado, firmado, sellado
+type EstadoDoc = "proyectado" | "firmado" | "sellado";
+const normEstado = (s?: string): EstadoDoc => {
+  const v = (s || "").trim().toLowerCase();
+  if (v === "firmado") return "firmado";
+  if (v === "sellado") return "sellado";
+  return "proyectado";
+};
+const estadoToStep = (estado?: string): 0 | 1 | 2 => {
+  switch (normEstado(estado)) {
+    case "firmado":
+      return 1;
+    case "sellado":
+      return 2;
+    default:
+      return 0;
+  }
+};
+const isFirmado = (estado?: string) => normEstado(estado) === "firmado";
 
 /*==========================================================================*/
 
@@ -90,36 +121,9 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
   const [, setError] = useState<string | null>(null);
   const [plantillaHTML, setPlantillaHTML] = useState<string>("");
   const [respuestaId, setrespuestaId] = useState<string>("");
+  const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const [loading, setLoading] = useState(true);
-
-  //CODIFICA Y DECODIFICA EN BASE64 LO QUE LE PASES
-  /*function base64Converter(value: string, mode: "encode" | "decode"): string {
-    try {
-      if (mode === "encode") {
-        return btoa(
-          encodeURIComponent(value).replace(/%([0-9A-F]{2})/g, (_, p1) =>
-            String.fromCharCode(parseInt(p1, 16))
-          )
-        );
-      } else {
-        return decodeURIComponent(
-          atob(value)
-            .split("")
-            .map(
-              (char) => "%" + ("00" + char.charCodeAt(0).toString(16)).slice(-2)
-            )
-            .join("")
-        );
-      }
-    } catch (error) {
-      console.error(
-        `Error al ${mode === "encode" ? "codificar" : "decodificar"} Base64:`,
-        error
-      );
-      return "";
-    }
-  }*/
 
   //OBTENER ID DE USUARIO EN LOCALSTORAGE
   const getUsuarioId = (): string => {
@@ -132,39 +136,56 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
       return "";
     }
   };
-  // OBTIENE LA RESPUESTA DE LA IA
+
+  //REFINA LA RESPUESTA DE LA IA
+  const [ajusteIA, setAjusteIA] = useState("");
+  const [isEditable, setIsEditable] = useState(false);
+  const captureRef = useRef<CapturePluginApi>(null);
+
+  const [step, setStep] = useState<0 | 1 | 2>(0);
+
+  /* ======== MODALES Y CONTROL ======== */
+  const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
+  const [isSelectModalOpen, setIsSelectModalOpen] = useState(false);
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+
+  /* ======== USUARIO EN SESIÓN ======== */
+  const userData = localStorage.getItem("userData");
+  if (!userData) return null;
+  const user = JSON.parse(userData);
+  const usuid = user?.id;
+  if (!usuid) return null;
+
+  /* ======== ESTADO DEL DOCUMENTO ======== */
+  const [firmado, setFirmado] = useState(""); // "Proyectado" | "firmado" | "sellado"
+  const [solicitudFirmaActiva, setSolicitudFirmaActiva] = useState(false);
+  const [, setSolicitudFuncionario] = useState<string | null>(null);
+
+  /* ======== FETCH RESPUESTA ======== */
   const fetchRespuesta = async () => {
     setLoading(true);
-
     if (!pqrData) return null;
 
-    // console.log("DATA DE PQR", pqrData);
     const idUser = getUsuarioId();
-
     try {
-      const data = {
-        pqrId: pqrData.id,
-        usuarioId: idUser.toString(),
-      };
-
-      // console.log(data);
+      const data = { pqrId: pqrData.id, usuarioId: idUser.toString() };
       setError(null);
 
       const res = await IA.generarRespuestaIA(data);
 
       if (res.success) {
-        // Guardar la respuesta completa en estado
         setRespuesta(res.data);
         setrespuestaId(res.data.id ?? "");
 
-        // Decodificar HTML
         const HtmlEditableRaw = base64ToUtf8Html(res.data.respuestaBody ?? "");
         setPlantillaHTML(HtmlEditableRaw);
 
-        // console.log("✅ HTML decodificado:", HtmlEditable);
-        setPlantillaHTML(HtmlEditableRaw);
+        // Sincroniza estado y paso
+        const estadoBack = res.data.estado ?? "";
+        setFirmado(estadoBack);
+        setStep(estadoToStep(estadoBack));
 
-        // Retornar el HTML
         return HtmlEditableRaw;
       } else {
         setError(res.message || "Ocurrió un error al obtener la respuesta");
@@ -172,17 +193,15 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
       }
     } catch (err) {
       console.error(err);
-
       setError("Error al conectar con el servidor");
       return null;
     } finally {
       setLoading(false);
     }
   };
-  //REFINA LA RESPUESTA DE LA IA
+
   const refinarRespuestaIA = async (ajusteIA: string) => {
     setLoading(true);
-
     try {
       const idUser = getUsuarioId();
       setAjusteIA("");
@@ -196,99 +215,57 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
       if (res.success) {
         const HtmlEditableRaw = base64ToUtf8Html(res.data.respuestaBody ?? "");
         setPlantillaHTML(HtmlEditableRaw);
-        setFirmado(res.data.estado ?? "");
 
-        setPlantillaHTML(HtmlEditableRaw);
+        const estadoBack = res.data.estado ?? "";
+        setFirmado(estadoBack);
+        setStep(estadoToStep(estadoBack));
+
         setAjusteIA("");
-        console.log("🐦‍🔥🐦‍🔥🐦‍🔥", HtmlEditableRaw);
-        console.log(res.data);
         return HtmlEditableRaw;
       }
     } catch (error) {
       setAjusteIA("");
-
       console.log(error);
     } finally {
       setLoading(false);
     }
   };
+
   useEffect(() => {
     (async () => {
       const html = await fetchRespuesta();
-      // console.log("🫠🫠🫠", html);
-
-      if (html) {
-        setPlantillaHTML(html);
-      }
+      if (html) setPlantillaHTML(html);
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Se ejecuta cuando se abre la vista/modal y hay un PQR válido
   useEffect(() => {
     setAjusteIA("");
-
     if (isOpen && pqrData) {
       setLoading(true);
       fetchRespuesta();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, pqrData]);
-  const [ajusteIA, setAjusteIA] = useState("");
-  const [isEditable, setIsEditable] = useState(false);
-  const captureRef = useRef<CapturePluginApi>(null);
 
-  const [step, setStep] = useState<0 | 1 | 2>(0);
+  // Si cambia 'firmado', asegura que el step nunca esté por debajo del estado mínimo
+  useEffect(() => {
+    const min = estadoToStep(firmado);
+    setStep((prev) => (prev < min ? min : prev));
+  }, [firmado]);
+
+  /* ======== NAVEGACIÓN DE PASOS (con restricción) ======== */
   const handleNext = () => setStep((s) => (s < 2 ? ((s + 1) as 0 | 1 | 2) : s));
-  const handlePrev = () => setStep((s) => (s > 0 ? ((s - 1) as 0 | 1 | 2) : s));
-  // console.log(pqrData);
 
-  {
-    /* Hook de control para el modal de OTP */
-  }
-  const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
+  // No permitir bajar de minStep (ej. si está Firmado (1), no bajar a Proyectar (0))
+  const handlePrev = () =>
+    setStep((s) => {
+      const minStep = estadoToStep(firmado);
+      return s > minStep ? ((s - 1) as 0 | 1 | 2) : s;
+    });
 
-  {
-    /* Hook de control para el modal de seleccion de firmantes */
-  }
-  const [isSelectModalOpen, setIsSelectModalOpen] = useState(false);
-
-  {
-    /* Hook de control para el manejo de errores en el OTP. Nota: este hook se envia por props al componente*/
-  }
-  const [otpError, setOtpError] = useState<string | null>(null);
-
-  {
-    /* Hook de control para el modal de confirmación de sellado */
-  }
-  const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
-
-  {
-    /* Obtener el id del funcionario en sesion*/
-  }
-  const userData = localStorage.getItem("userData");
-  if (!userData) return null;
-  const user = JSON.parse(userData);
-  const usuid = user?.id;
-  if (!usuid) return null;
-
-  const [firmado, setFirmado] = useState("");
-  const [solicitudFirmaActiva, setSolicitudFirmaActiva] = useState(false);
-  const [, setSolicitudFuncionario] = useState<string | null>(null);
-
-  {
-    /*
-      En esta funcion se obtiene el otp que se ingresa en el modal,
-      una vez se tiene se envia junto con el id del usuario en
-      sesión para verificar la validez del codigo. Si es valido el
-      modal se cierra y se muestra un toast de exito. En esta
-      funcion en la validacion de exito de la peticion se
-      ubicaria el consumo (si lo hay) para que se posicione la
-      firma en el html.
-  
-      IMPORTANTE: esta funcion debe ser ubicada en el archivo donde
-      se va a llamar el modal ya que se envia como props al 
-      componente.
-    */
-  }
+  /* ======== FIRMA ======== */
   const handleSign = async (firmaId: number, otp: string) => {
     try {
       const response = await FirmarIA.ConfirmarFirma(firmaId, otp);
@@ -296,7 +273,10 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
 
       setOtpError(null);
       setIsOtpModalOpen(false);
-      // setFirmado(true);
+
+      // feedback inmediato
+      setFirmado("firmado");
+      setStep(1);
 
       await fetchRespuesta();
 
@@ -311,8 +291,10 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
   };
 
   const handleDeleteSign = () => {
-    // setFirmado(false);
     showToast("Firma Eliminada");
+    // Si hay endpoint para revertir firma, invócalo y luego fetchRespuesta()
+    setFirmado("proyectado");
+    setStep(0);
   };
 
   const handleRequestSignature = ({ funcionario }: { funcionario: string }) => {
@@ -324,16 +306,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
     setSolicitudFuncionario(funcionario);
   };
 
-  // const handleCancelSignatureRequest = () => {
-  //   if (!solicitudFirmaActiva) {
-  //     showToast("No hay solicitud de firma para cancelar.");
-  //     return;
-  //   }
-  //   setSolicitudFirmaActiva(false);
-  //   setSolicitudFuncionario(null);
-  //   showToast("Solicitud de firma cancelada", "success");
-  // };
-
+  /* ======== THEME / LEXICAL ======== */
   const theme: EditorThemeClasses = {
     ltr: css({ textAlign: "left" }),
     rtl: css({ textAlign: "right" }),
@@ -364,17 +337,9 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
         padding: "1px 4px",
         borderRadius: "4px",
       }),
-      highlight: css({
-        backgroundColor: "yellow",
-      }),
-      superscript: css({
-        verticalAlign: "super",
-        fontSize: "smaller",
-      }),
-      subscript: css({
-        verticalAlign: "sub",
-        fontSize: "smaller",
-      }),
+      highlight: css({ backgroundColor: "yellow" }),
+      superscript: css({ verticalAlign: "super", fontSize: "smaller" }),
+      subscript: css({ verticalAlign: "sub", fontSize: "smaller" }),
     },
     align: {
       center: css({ textAlign: "center" }),
@@ -414,21 +379,15 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
   };
 
   if (!isOpen) return null;
+
+  /* ======== GUARDAR (EDICIÓN MANUAL) ======== */
   const handleSave = async () => {
     setIsEditable(false);
-
-    if (captureRef.current) {
-      setLoading(true);
-
-      // const editorStateJSON = captureRef.current.getEditorState().toJSON();
-      // console.log(
-      //   "Estado del editor (JSON):",
-      //   JSON.stringify(editorStateJSON, null, 2)
-      // );
-    }
+    if (captureRef.current) setLoading(true);
 
     const htmlContent = captureRef.current?.getHtml?.();
     const HtmlEditable = utf8HtmlToBase64(htmlContent ?? "");
+    console.log("🐦‍🔥🐦‍🔥", htmlContent);
 
     const data = {
       pqrId: pqrData?.id,
@@ -437,26 +396,22 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
 
     try {
       const res = await IA.crearRespuestaManual(data);
-      console.log("🪬🪬🪬|", res);
-
-      // Si la API devuelve { mensaje: "...", respuestaId: "..." }
-      console.log(res.success);
       if (res.success) {
         showToast("Respuesta Guardada.", "success");
       }
     } catch (error) {
       showToast("Error al guardar respuesta.", "error");
-
       console.error(error);
     } finally {
       fetchRespuesta();
       setLoading(false);
     }
-
-    console.log("RESPUESTA EN HTML:", HtmlEditable);
   };
 
+  /* ======== FOOTER ======== */
   const renderFooter = () => {
+    const minStep = estadoToStep(firmado); // 0=Proyectado, 1=Firmado, 2=Sellado
+
     switch (step) {
       case 0:
         return (
@@ -475,7 +430,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                   </div>
                   <button
                     onClick={() => refinarRespuestaIA(ajusteIA)}
-                    disabled={loading || !ajusteIA.trim()} // 🔒 bloqueado mientras carga o si está vacío
+                    disabled={loading || !ajusteIA.trim()}
                     className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors
     ${
       loading || !ajusteIA.trim()
@@ -515,7 +470,9 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                 )}
                 {!isEditable && (
                   <button
-                    onClick={handleNext}
+                    onClick={() =>
+                      setStep((s) => (s < 2 ? ((s + 1) as 0 | 1 | 2) : s))
+                    }
                     disabled={loading}
                     className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors
     ${
@@ -539,7 +496,12 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               <div className="justify-self-start">
                 <button
                   onClick={handlePrev}
-                  className="flex items-center gap-2 px-4 py-2 bg-gray-200 rounded-md hover:bg-gray-300 text-sm font-medium"
+                  disabled={step <= minStep} // ⬅️ no permitir volver si ya está en Firmado (minStep=1)
+                  className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium ${
+                    step <= minStep
+                      ? "bg-gray-200 text-gray-500 cursor-not-allowed"
+                      : "bg-gray-200 hover:bg-gray-300"
+                  }`}
                 >
                   <ArrowLeft className="w-4 h-4" />
                   Anterior
@@ -547,7 +509,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               </div>
               <div className="justify-self-center">
                 <div className="flex gap-3">
-                  {firmado === "Firmado" ? (
+                  {isFirmado(firmado) ? (
                     <button
                       onClick={handleDeleteSign}
                       className="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-red-700 transition"
@@ -563,29 +525,13 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                       Firmar
                     </button>
                   )}
-
-                  {/* {!solicitudFirmaActiva ? (
-                    <button
-                      onClick={() => setIsSelectModalOpen(true)}
-                      className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition disabled:bg-gray-400 disabled:cursor-not-allowed"
-                      disabled={!firmado}
-                    >
-                      Solicitar firma
-                    </button>
-                  ) : (
-                    <button
-                      onClick={handleCancelSignatureRequest}
-                      className="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-red-700 transition"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                      Eliminar solicitud
-                    </button>
-                  )} */}
                 </div>
               </div>
               <div className="justify-self-end">
                 <button
-                  onClick={handleNext}
+                  onClick={() =>
+                    setStep((s) => (s < 2 ? ((s + 1) as 0 | 1 | 2) : s))
+                  }
                   className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 text-sm font-medium"
                 >
                   Siguiente
@@ -602,7 +548,12 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               <div className="justify-self-start">
                 <button
                   onClick={handlePrev}
-                  className="flex items-center gap-2 px-4 py-2 bg-gray-200 rounded-md hover:bg-gray-300 text-sm font-medium"
+                  disabled={step - 1 < minStep} // ⬅️ no bajar por debajo del estado mínimo
+                  className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium ${
+                    step - 1 < minStep
+                      ? "bg-gray-200 text-gray-500 cursor-not-allowed"
+                      : "bg-gray-200 hover:bg-gray-300"
+                  }`}
                 >
                   <ArrowLeft className="w-4 h-4" />
                   Anterior
@@ -632,6 +583,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
     }
   };
 
+  /* ==================== UI ==================== */
   return (
     <div>
       <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
@@ -647,8 +599,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                 {pqrData?.consecutivo}
               </h2>
             </div>
-            <div className="w-1/2 whitespace-nowrap 	overflow-hidden text-ellipsis">
-              {/* <span className="font-medium text-gray-800">Asunto: </span> */}
+            <div className="w-1/2 whitespace-nowrap overflow-hidden text-ellipsis">
               <span className="text-gray-700" title={pqrData?.asunto}>
                 {pqrData?.asunto}
               </span>
@@ -663,12 +614,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
 
           {/* Content */}
           <div className=" bg-gray-100 flex-grow ">
-            {/* Asunto y Action Buttons */}
-            {/* <div className="px-6 py-4">
-              <div className="bg-white p-4 rounded-full">
-  
-              </div>
-            </div> */}
+            {/* Pasos */}
             <div className="relative flex justify-center gap-40 py-6">
               <div className=" left-0 right-0 h-0.5 bg-gray-300 z-0 mx-[346px] my-0 absolute top-[52px]" />
               {/* Paso 0: Proyección */}
@@ -717,56 +663,80 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
 
             {/* Document Content */}
             <div className="mx-6 bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden h-max max-h-[500px] mb-[11px]">
-              <LexicalComposer initialConfig={initialConfig}>
-                <div className="relative">
-                  {" "}
-                  {/* <- importante para overlay */}
-                  {isEditable && (
+              {isEditable ? (
+                // ======= MODO EDICIÓN (Lexical) =======
+                <LexicalComposer initialConfig={initialConfig}>
+                  <div className="relative">
                     <>
                       <ToolbarPlugin />
                       <hr />
                     </>
-                  )}
-                  <RichTextPlugin
-                    contentEditable={
-                      <div className="p-4 h-max">
-                        <ContentEditable
-                          className={css({
-                            height: 500,
-                            maxHeight: 500,
-                            overflowY: "auto",
-                            fontSize: "15px",
-                            outline: "none",
-                            resize: "none",
-                            cursor: isEditable ? "text" : "default",
-                            // 🔴 mientras carga, ocultamos el área del editor
-                            opacity: loading ? 0 : 1,
-                          })}
-                          aria-hidden={loading ? "true" : "false"}
-                        />
+                    <RichTextPlugin
+                      contentEditable={
+                        <div className="p-4 h-max">
+                          <ContentEditable
+                            className={css({
+                              height: 500,
+                              maxHeight: 500,
+                              overflowY: "auto",
+                              fontSize: "15px",
+                              outline: "none",
+                              resize: "none",
+                              cursor: "text",
+                              opacity: loading ? 0 : 1,
+                            })}
+                            aria-hidden={loading ? "true" : "false"}
+                          />
+                        </div>
+                      }
+                      ErrorBoundary={LexicalErrorBoundary}
+                    />
+                    <HistoryPlugin />
+                    <AutoFocusPlugin />
+
+                    {loading && (
+                      <div className="absolute inset-0 p-4 pointer-events-none z-10">
+                        <div className="h-[500px]">
+                          <SkeletorDocIA />
+                        </div>
                       </div>
-                    }
-                    ErrorBoundary={LexicalErrorBoundary}
-                  />
-                  <HistoryPlugin />
-                  <AutoFocusPlugin />
-                  {loading && (
-                    <div className="absolute inset-0 p-4 pointer-events-none z-10">
+                    )}
+
+                    {!loading && (
+                      <InitialContentPlugin
+                        key={plantillaHTML?.length || 0}
+                        initialHtml={plantillaHTML}
+                      />
+                    )}
+
+                    <EditablePlugin isEditable={true} />
+                    <CapturePlugin ref={captureRef} />
+                  </div>
+                </LexicalComposer>
+              ) : (
+                // ======= MODO LECTURA (IFRAME) =======
+                <div className="relative">
+                  {loading ? (
+                    // Mientras carga: OCULTA el iframe y muestra solo el skeletor con altura fija
+                    <div className="p-4">
                       <div className="h-[500px]">
                         <SkeletorDocIA />
                       </div>
                     </div>
-                  )}
-                  {!loading && (
-                    <InitialContentPlugin
-                      key={plantillaHTML?.length || 0}
-                      initialHtml={plantillaHTML}
+                  ) : (
+                    // Cuando termina de cargar: renderiza el iframe
+                    <iframe
+                      ref={iframeRef}
+                      title="Vista previa respuesta IA"
+                      key={`${respuestaId}-${plantillaHTML?.length || 0}`}
+                      srcDoc={ensureHtmlDoc(plantillaHTML)}
+                      className="w-full h-[500px] border-0"
+                      // Seguridad: sin scripts. Si los necesitas, cambia a sandbox="allow-scripts"
+                      sandbox=""
                     />
                   )}
-                  <EditablePlugin isEditable={isEditable} />
-                  <CapturePlugin ref={captureRef} />
                 </div>
-              </LexicalComposer>
+              )}
             </div>
           </div>
           {renderFooter()}
@@ -788,6 +758,9 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
             onClose={() => setIsConfirmModalOpen(false)}
             onBack={() => {}}
             onConfirm={() => {
+              // Feedback inmediato
+              setFirmado("sellado");
+              setStep(2);
               showToast("Documento sellado exitosamente", "success");
               setIsConfirmModalOpen(false);
               onClose();
