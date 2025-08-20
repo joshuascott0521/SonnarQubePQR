@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Edit3,
+  File,
   FileText,
   Paperclip,
   Sparkles,
@@ -124,6 +125,10 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const [loading, setLoading] = useState(true);
+
+  const [archivos, setArchivos] = useState<File[]>([]);
+  const [inputKey, setInputKey] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   //OBTENER ID DE USUARIO EN LOCALSTORAGE
   const getUsuarioId = (): string => {
@@ -408,6 +413,28 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
     }
   };
 
+  const handleArchivos = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nuevos = e.target.files ? Array.from(e.target.files) : [];
+    const size = 5;
+    const maxSizeBytes = size * 1024 * 1024;
+    const archivosValidos = nuevos.filter((file) => {
+      if (file.size > maxSizeBytes) {
+        showToast(`El archivo "${file.name}" excede el límite de ${size} MB.`);
+        return false;
+      }
+      return true;
+    });
+
+    setArchivos((prev) => [...prev, ...archivosValidos]);
+    setInputKey((prev) => prev + 1);
+  };
+
+  const eliminarArchivo = (index: number) => {
+    const copia = [...archivos];
+    copia.splice(index, 1);
+    setArchivos(copia);
+  };
+
   /* ======== FOOTER ======== */
   const renderFooter = () => {
     const minStep = estadoToStep(firmado); // 0=Proyectado, 1=Firmado, 2=Sellado
@@ -432,11 +459,10 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                     onClick={() => refinarRespuestaIA(ajusteIA)}
                     disabled={loading || !ajusteIA.trim()}
                     className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors
-    ${
-      loading || !ajusteIA.trim()
-        ? "bg-blue-400 cursor-not-allowed text-white"
-        : "bg-blue-600 hover:bg-blue-700 text-white"
-    }`}
+    ${loading || !ajusteIA.trim()
+                        ? "bg-blue-400 cursor-not-allowed text-white"
+                        : "bg-blue-600 hover:bg-blue-700 text-white"
+                      }`}
                   >
                     <Sparkles className="w-4 h-4" />
                     Enviar
@@ -450,11 +476,10 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                     onClick={handleSave}
                     disabled={loading}
                     className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors
-    ${
-      loading
-        ? "bg-green-400 cursor-not-allowed text-white"
-        : "bg-green-600 hover:bg-green-700 text-white"
-    }`}
+    ${loading
+                        ? "bg-green-400 cursor-not-allowed text-white"
+                        : "bg-green-600 hover:bg-green-700 text-white"
+                      }`}
                   >
                     <SquarePen className="w-4 h-4" />
                     Guardar
@@ -475,11 +500,10 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                     }
                     disabled={loading}
                     className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors
-    ${
-      loading
-        ? "bg-green-400 cursor-not-allowed text-white"
-        : "bg-green-600 hover:bg-green-700 text-white"
-    }`}
+    ${loading
+                        ? "bg-green-400 cursor-not-allowed text-white"
+                        : "bg-green-600 hover:bg-green-700 text-white"
+                      }`}
                   >
                     Siguiente
                     <ArrowRight className="w-4 h-4" />
@@ -497,11 +521,10 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                 <button
                   onClick={handlePrev}
                   disabled={step <= minStep} // ⬅️ no permitir volver si ya está en Firmado (minStep=1)
-                  className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium ${
-                    step <= minStep
-                      ? "bg-gray-200 text-gray-500 cursor-not-allowed"
-                      : "bg-gray-200 hover:bg-gray-300"
-                  }`}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium ${step <= minStep
+                    ? "bg-gray-200 text-gray-500 cursor-not-allowed"
+                    : "bg-gray-200 hover:bg-gray-300"
+                    }`}
                 >
                   <ArrowLeft className="w-4 h-4" />
                   Anterior
@@ -549,11 +572,10 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                 <button
                   onClick={handlePrev}
                   disabled={step - 1 < minStep} // ⬅️ no bajar por debajo del estado mínimo
-                  className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium ${
-                    step - 1 < minStep
-                      ? "bg-gray-200 text-gray-500 cursor-not-allowed"
-                      : "bg-gray-200 hover:bg-gray-300"
-                  }`}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium ${step - 1 < minStep
+                    ? "bg-gray-200 text-gray-500 cursor-not-allowed"
+                    : "bg-gray-200 hover:bg-gray-300"
+                    }`}
                 >
                   <ArrowLeft className="w-4 h-4" />
                   Anterior
@@ -561,12 +583,22 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               </div>
               <div className="justify-self-center">
                 <button
-                  onClick={() => {}}
+                  onClick={() => fileInputRef.current?.click()}
                   className="flex items-center gap-2 px-4 text-white py-2 bg-blue-600 rounded-md hover:bg-blue-700 text-sm font-medium"
                 >
                   <Paperclip className="w-4 h-4" />
                   Agregar soporte a respuesta PDF
                 </button>
+                <input
+                  key={inputKey}
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".pdf"
+                  multiple
+                  className="hidden"
+                  onChange={handleArchivos}
+
+                />
               </div>
               <div className="justify-self-end">
                 <button
@@ -621,9 +653,8 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               <div className="flex flex-col items-center gap-2 z-10">
                 <div
                   className={`w-14 h-14 rounded-full flex items-center justify-center
-                      ${
-                        step >= 0 ? "bg-blue-600" : "bg-gray-400"
-                      } transition-colors`}
+                      ${step >= 0 ? "bg-blue-600" : "bg-gray-400"
+                    } transition-colors`}
                 >
                   <FileText className="w-7 h-7 text-white" />
                 </div>
@@ -635,9 +666,8 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               <div className="flex flex-col items-center gap-2 z-10">
                 <div
                   className={`w-14 h-14 rounded-full flex items-center justify-center
-                      ${
-                        step >= 1 ? "bg-blue-600" : "bg-gray-400"
-                      } transition-colors`}
+                      ${step >= 1 ? "bg-blue-600" : "bg-gray-400"
+                    } transition-colors`}
                 >
                   <Edit3 className="w-7 h-7 text-white" />
                 </div>
@@ -649,9 +679,8 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               <div className="flex flex-col items-center gap-2 z-10">
                 <div
                   className={`w-14 h-14 rounded-full flex items-center justify-center
-                      ${
-                        step >= 2 ? "bg-blue-600" : "bg-gray-400"
-                      } transition-colors`}
+                      ${step >= 2 ? "bg-blue-600" : "bg-gray-400"
+                    } transition-colors`}
                 >
                   <Stamp className="w-7 h-7 text-white" />
                 </div>
@@ -735,6 +764,35 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                       sandbox=""
                     />
                   )}
+
+                  <div className="mt-0 ml-7">
+                    <div className="flex gap-2  flex-wrap py-2 items-center">
+                      {archivos.length > 0 ? (
+                        archivos.map((archivo, index) => (
+                          <div
+                            key={index}
+                            className="flex items-center gap-2 bg-gray-50 border border-gray-300 rounded-full cursor-default px-3 py-1 max-w-[189px] flex-shrink-0"
+                            title={archivo.name}
+                          >
+                            <File className="w-4 h-4 text-gray-700" />
+                            <p className="text-sm text-gray-800 truncate flex-1">
+                              {archivo.name}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => eliminarArchivo(index)}
+                              className="text-red-500 hover:text-red-600 transition-colors"
+                              aria-label="Eliminar archivo"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ))
+                      ) : (
+                        <div className=""></div>
+                      )}
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
@@ -756,7 +814,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
           <ModalSellado
             isOpen={isConfirmModalOpen}
             onClose={() => setIsConfirmModalOpen(false)}
-            onBack={() => {}}
+            onBack={() => { }}
             onConfirm={() => {
               // Feedback inmediato
               setFirmado("sellado");
