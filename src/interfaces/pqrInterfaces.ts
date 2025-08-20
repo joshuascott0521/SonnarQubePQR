@@ -160,7 +160,7 @@ export interface ApiResponse<T> {
   error?: string;
 }
 
-export interface SignResponse{
+export interface SignResponse {
   success: boolean;
   mensaje: string;
   pqrDetItem: number;
@@ -340,7 +340,6 @@ export interface Parameters {
   valorHtml: string | null;
 }
 
-
 export interface AlertaNotificacion {
   id: number;
   pqrId: string;
@@ -464,7 +463,45 @@ export interface AnalisisIA {
   // success?: boolean;
 }
 
-export interface OtpFirmaIA{
+export interface OtpFirmaIA {
   firmaId: number;
   mensaje: string;
 }
+export interface Firma {
+  usuarioId: number;
+  firmaId: number;
+}
+
+export interface FirmaResponse {
+  firmas: Firma[]; // <-- Aquí declaras "firmas"
+}
+
+// interface FirmaData {
+//   respuestaId: string;
+//   firmas: Firma[];
+// }
+
+// export interface FirmaResponse {
+//   success: boolean;
+//   data: FirmaData;
+// }
+// export interface Firma {
+//   firmaId: number;
+//   estado: string;
+//   fecha: string;
+//   usuarioId: string;
+// }
+
+// export interface FirmaResponse {
+//   success: boolean;
+//   data: {
+//     respuestaId: string;
+//     firmas: Firma[]; // 👈 aquí agregamos firmas
+//   };
+// }
+
+// interface ApiResponse<T> {
+//   data: T;
+//   success: boolean;
+//   message?: string;
+// }

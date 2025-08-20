@@ -16,6 +16,7 @@ import type {
   EnviarNotificacion,
   EstadoFlujoData,
   Evento,
+  FirmaResponse,
   GetTemplates,
   MedioNotificacion,
   Municipio,
@@ -738,7 +739,7 @@ export const FirmarIA = {
       return {
         success: false,
         data: "",
-        error: error.response?.data?.message || "Error al generar codigo OTP",
+        error: error.response?.data?.message || "Error",
       };
     }
   },
@@ -746,7 +747,7 @@ export const FirmarIA = {
     firmaId: number,
     usuarioId: string,
     motivo?: string
-  ): Promise<ApiResponse<string>> => {
+  ): Promise<ApiResponse<any>> => {
     try {
       const response = await apiClient.put("/api/Firma/Anular", {
         firmaId: firmaId,
@@ -761,11 +762,15 @@ export const FirmarIA = {
       return {
         success: false,
         data: "",
-        error: error.response?.data?.message || "Error al generar codigo OTP",
+        error: error.response?.data?.message || "Error",
       };
     }
   },
-  Sellar: async (RespuestaId: string, UsuarioId: string, Archivos: File[]): Promise<SignResponse> => {
+  Sellar: async (
+    RespuestaId: string,
+    UsuarioId: string,
+    Archivos: File[]
+  ): Promise<SignResponse> => {
     try {
       const formData = new FormData();
       formData.append("RespuestaId", RespuestaId);
@@ -777,10 +782,10 @@ export const FirmarIA = {
       const response = await apiClient.post(`api/Firma/Sellar`, formData, {
         headers: {
           "Content-Type": "multipart/form-data",
-        }
+        },
       });
 
-      return response.data
+      return response.data;
     } catch (err: any) {
       const msg =
         err?.response?.data?.mensaje ||
@@ -792,6 +797,24 @@ export const FirmarIA = {
         pqrDetItem: 0,
         estadoRespuesta: "Error",
         error: msg,
+      };
+    }
+  },
+  FirmaEstadoRepuestaIA: async (
+    respuestaId: string
+  ): Promise<ApiResponse<FirmaResponse>> => {
+    try {
+      const response = await apiClient.get(`/api/Firma/estado/${respuestaId}`);
+
+      return {
+        success: true,
+        data: response.data,
+      };
+    } catch (error: any) {
+      return {
+        success: false,
+        data: {} as FirmaResponse,
+        error: error.response?.data?.message || "Error al obtener",
       };
     }
   },

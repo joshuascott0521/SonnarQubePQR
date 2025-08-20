@@ -79,7 +79,8 @@ function utf8HtmlToBase64(html: string): string {
   return btoa(bin);
 }
 
-/*=================== Helpers de HTML e Estado ===================*/
+/*=================== Helpers de HTML y Ensamblado ===================*/
+// Asegura que existe un <html> y <head>/<body> para poder parsear con DOMParser
 function ensureHtmlDoc(html: string) {
   if (!html)
     return "<!doctype html><html><head><meta charset='utf-8'></head><body></body></html>";
@@ -89,10 +90,51 @@ function ensureHtmlDoc(html: string) {
 <html>
   <head>
     <meta charset="utf-8" />
-    <base href="${location.origin}/">
   </head>
   <body>${html}</body>
 </html>`;
+}
+
+// Extrae head, body y atributos del body
+function parseHtmlParts(html: string): {
+  headInner: string;
+  bodyInner: string;
+  bodyAttrs: string;
+} {
+  const safe = ensureHtmlDoc(html);
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(safe, "text/html");
+
+  const headInner = doc.head?.innerHTML ?? "";
+  const bodyEl = doc.body;
+  const bodyInner = bodyEl?.innerHTML ?? "";
+  const bodyAttrs =
+    bodyEl
+      ?.getAttributeNames()
+      .map((name) => `${name}="${bodyEl.getAttribute(name) ?? ""}"`)
+      .join(" ") ?? "";
+
+  return { headInner, bodyInner, bodyAttrs };
+}
+
+// Agrega <base> si no existe; mantiene cualquier <style>, <link>, etc. del head original
+function ensureBaseInHead(headInner: string) {
+  if (/<base\b/i.test(headInner)) return headInner;
+  return `<base href="${location.origin}/">` + headInner;
+}
+
+// Reconstruye un HTML completo preservando head y atributos del body
+function buildFullHtml(params: {
+  headInner?: string;
+  bodyInner: string;
+  bodyAttrs?: string;
+}) {
+  const head = `<meta charset="utf-8" />${ensureBaseInHead(
+    params.headInner ?? ""
+  )}`;
+  const attrs = (params.bodyAttrs ?? "").trim();
+  const bodyOpen = attrs.length ? `<body ${attrs}>` : `<body>`;
+  return `<!doctype html><html><head>${head}</head>${bodyOpen}${params.bodyInner}</body></html>`;
 }
 
 // Estados válidos: Proyectado, firmado, sellado
@@ -118,9 +160,15 @@ const isFirmado = (estado?: string) => normEstado(estado) === "firmado";
 /*==========================================================================*/
 
 const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
-  const [, setRespuesta] = useState<AnalisisIA | null>(null);
+  const [respuesta, setRespuesta] = useState<AnalisisIA | null>(null);
   const [, setError] = useState<string | null>(null);
-  const [plantillaHTML, setPlantillaHTML] = useState<string>("");
+
+  // 🔹 Nuevo: Estados separados para conservar head/body/attrs y el HTML completo para previsualización
+  const [headHtml, setHeadHtml] = useState<string>("");
+  const [bodyHtml, setBodyHtml] = useState<string>("");
+  const [bodyAttrs, setBodyAttrs] = useState<string>("");
+  const [fullHtml, setFullHtml] = useState<string>("");
+
   const [respuestaId, setrespuestaId] = useState<string>("");
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
@@ -132,17 +180,17 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
 
   //OBTENER ID DE USUARIO EN LOCALSTORAGE
   const getUsuarioId = (): string => {
-    const userData = localStorage.getItem("userData");
-    if (!userData) return "";
+    const userDataLS = localStorage.getItem("userData");
+    if (!userDataLS) return "";
     try {
-      const userStorage = JSON.parse(userData);
+      const userStorage = JSON.parse(userDataLS);
       return String(userStorage?.id ?? "");
     } catch {
       return "";
     }
   };
 
-  //REFINA LA RESPUESTA DE LA IA
+  // REFINA LA RESPUESTA DE LA IA
   const [ajusteIA, setAjusteIA] = useState("");
   const [isEditable, setIsEditable] = useState(false);
   const captureRef = useRef<CapturePluginApi>(null);
@@ -163,15 +211,16 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
   if (!usuid) return null;
 
   /* ======== ESTADO DEL DOCUMENTO ======== */
-  const [firmado, setFirmado] = useState(""); // "Proyectado" | "firmado" | "sellado"
+  const [firmado, setFirmado] = useState<
+    "proyectado" | "firmado" | "sellado" | ""
+  >("");
   const [solicitudFirmaActiva, setSolicitudFirmaActiva] = useState(false);
   const [, setSolicitudFuncionario] = useState<string | null>(null);
 
   /* ======== FETCH RESPUESTA ======== */
   const fetchRespuesta = async () => {
-    setLoading(true);
     if (!pqrData) return null;
-
+    setLoading(true);
     const idUser = getUsuarioId();
     try {
       const data = { pqrId: pqrData.id, usuarioId: idUser.toString() };
@@ -183,15 +232,26 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
         setRespuesta(res.data);
         setrespuestaId(res.data.id ?? "");
 
-        const HtmlEditableRaw = base64ToUtf8Html(res.data.respuestaBody ?? "");
-        setPlantillaHTML(HtmlEditableRaw);
+        const htmlRaw = base64ToUtf8Html(res.data.respuestaBody ?? "");
+        // 🔸 Parsear y preservar head/body/attrs
+        const { headInner, bodyInner, bodyAttrs } = parseHtmlParts(htmlRaw);
+        const complete = buildFullHtml({
+          headInner,
+          bodyInner,
+          bodyAttrs,
+        });
+
+        setHeadHtml(headInner);
+        setBodyHtml(bodyInner);
+        setBodyAttrs(bodyAttrs);
+        setFullHtml(complete);
 
         // Sincroniza estado y paso
         const estadoBack = res.data.estado ?? "";
-        setFirmado(estadoBack);
+        setFirmado(normEstado(estadoBack));
         setStep(estadoToStep(estadoBack));
 
-        return HtmlEditableRaw;
+        return complete;
       } else {
         setError(res.message || "Ocurrió un error al obtener la respuesta");
         return null;
@@ -205,7 +265,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
     }
   };
 
-  const refinarRespuestaIA = async (ajusteIA: string) => {
+  const refinarRespuestaIA = async (ajusteTexto: string) => {
     setLoading(true);
     try {
       const idUser = getUsuarioId();
@@ -214,19 +274,30 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
       const data = {
         pqrId: pqrData?.id,
         usuarioId: idUser?.toString(),
-        newContextPromt: ajusteIA,
+        newContextPromt: ajusteTexto,
       };
       const res = await IA.refinarRespuestaIA(data);
       if (res.success) {
-        const HtmlEditableRaw = base64ToUtf8Html(res.data.respuestaBody ?? "");
-        setPlantillaHTML(HtmlEditableRaw);
+        const htmlRaw = base64ToUtf8Html(res.data.respuestaBody ?? "");
+        // 🔸 Parsear y preservar head/body/attrs
+        const { headInner, bodyInner, bodyAttrs } = parseHtmlParts(htmlRaw);
+        const complete = buildFullHtml({
+          headInner,
+          bodyInner,
+          bodyAttrs,
+        });
+
+        setHeadHtml(headInner);
+        setBodyHtml(bodyInner);
+        setBodyAttrs(bodyAttrs);
+        setFullHtml(complete);
 
         const estadoBack = res.data.estado ?? "";
-        setFirmado(estadoBack);
+        setFirmado(normEstado(estadoBack));
         setStep(estadoToStep(estadoBack));
 
         setAjusteIA("");
-        return HtmlEditableRaw;
+        return complete;
       }
     } catch (error) {
       setAjusteIA("");
@@ -236,20 +307,11 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
     }
   };
 
+  // Cargar cuando se abre de verdad y hay PQR
   useEffect(() => {
-    (async () => {
-      const html = await fetchRespuesta();
-      if (html) setPlantillaHTML(html);
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Se ejecuta cuando se abre la vista/modal y hay un PQR válido
-  useEffect(() => {
-    setAjusteIA("");
     if (isOpen && pqrData) {
-      setLoading(true);
       fetchRespuesta();
+      setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, pqrData]);
@@ -261,7 +323,18 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
   }, [firmado]);
 
   /* ======== NAVEGACIÓN DE PASOS (con restricción) ======== */
-  const handleNext = () => setStep((s) => (s < 2 ? ((s + 1) as 0 | 1 | 2) : s));
+  const handleNext = () =>
+    setStep((s) => {
+      // Bloqueo: de Firmar (1) a Sellar (2) sólo si está firmado
+      if (s === 1 && !isFirmado(firmado)) {
+        showToast(
+          "Debes firmar el documento antes de continuar al sellado."
+          // "warning"
+        );
+        return s;
+      }
+      return s < 2 ? ((s + 1) as 0 | 1 | 2) : s;
+    });
 
   // No permitir bajar de minStep (ej. si está Firmado (1), no bajar a Proyectar (0))
   const handlePrev = () =>
@@ -292,14 +365,69 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
     } catch (err) {
       console.error("Error al validar otp:", err);
       setOtpError("El código ingresado es incorrecto.");
+    } finally {
+      setLoading(false);
+    }
+  };
+  const BuscarIdFirma = async () => {
+    try {
+      const eliminarFirma = await FirmarIA.FirmaEstadoRepuestaIA(
+        respuesta?.id ?? ""
+      );
+      console.log("🔎 Respuesta de API:", eliminarFirma);
+
+      showToast("Firma Eliminada");
+      setFirmado("proyectado");
+      setStep(0);
+
+      // Retornamos el resultado completo para usarlo afuera
+      return eliminarFirma;
+    } catch (error) {
+      showToast("Error eliminando firma");
+      console.log(error);
+
+      return null;
     }
   };
 
-  const handleDeleteSign = () => {
-    showToast("Firma Eliminada");
-    // Si hay endpoint para revertir firma, invócalo y luego fetchRespuesta()
-    setFirmado("proyectado");
-    setStep(0);
+  const handleDeleteSign = async () => {
+    try {
+      const resultado = await BuscarIdFirma();
+      const idUser = getUsuarioId(); // El id del usuario actual
+
+      // Aquí la ruta correcta
+      const firmas = resultado?.data.firmas ?? [];
+      console.log(firmas);
+
+      // console.log("👉 Respuesta completa:", resultado);
+      // console.log("👉 Firmas encontradas:", firmas);
+
+      if (firmas && firmas.length > 0) {
+        const firmaUsuario = firmas.find((f: any) => f.usuarioId === idUser);
+
+        if (firmaUsuario) {
+          const res = await FirmarIA.AnularFirma(
+            firmaUsuario.firmaId,
+            idUser,
+            "prueba"
+          );
+          console.log("RESPUESTA DEL ELIMINAR FIRMA❌❌❌", res);
+
+          console.log("✅ Firma encontrada");
+          console.log("Usuario:", firmaUsuario.usuarioId);
+          console.log("firmaId:", firmaUsuario.firmaId);
+        } else {
+          console.log("⚠️ No existe firma para el usuario:", idUser);
+        }
+      } else {
+        console.log("❌ No se pudieron obtener firmas en la respuesta");
+      }
+    } catch (error) {
+      console.error("Error en handleDeleteSign:", error);
+    } finally {
+      await fetchRespuesta();
+      setLoading(false);
+    }
   };
 
   const handleRequestSignature = ({ funcionario }: { funcionario: string }) => {
@@ -390,25 +518,37 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
     setIsEditable(false);
     if (captureRef.current) setLoading(true);
 
-    const htmlContent = captureRef.current?.getHtml?.();
-    const HtmlEditable = utf8HtmlToBase64(htmlContent ?? "");
-    console.log("🐦‍🔥🐦‍🔥", htmlContent);
+    // 🔹 Obtenemos SOLO el contenido del body editado
+    const editedBodyHtml = captureRef.current?.getHtml?.() ?? "";
+
+    // 🔹 Reensamblamos el documento completo preservando <head> y atributos del <body>
+    const finalFullHtml = buildFullHtml({
+      headInner: headHtml,
+      bodyInner: editedBodyHtml,
+      bodyAttrs: bodyAttrs,
+    });
+
+    const htmlB64 = utf8HtmlToBase64(finalFullHtml);
 
     const data = {
       pqrId: pqrData?.id,
-      nuevoRespuestaBody: HtmlEditable,
+      nuevoRespuestaBody: htmlB64,
     };
 
     try {
       const res = await IA.crearRespuestaManual(data);
       if (res.success) {
+        // Actualizamos estados locales para mostrar inmediatamente lo guardado
+        setBodyHtml(editedBodyHtml);
+        setFullHtml(finalFullHtml);
         showToast("Respuesta Guardada.", "success");
       }
     } catch (error) {
       showToast("Error al guardar respuesta.", "error");
       console.error(error);
     } finally {
-      fetchRespuesta();
+      // Vuelve a leer del backend por seguridad/sincronía
+      await fetchRespuesta();
       setLoading(false);
     }
   };
@@ -459,10 +599,11 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                     onClick={() => refinarRespuestaIA(ajusteIA)}
                     disabled={loading || !ajusteIA.trim()}
                     className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors
-    ${loading || !ajusteIA.trim()
-                        ? "bg-blue-400 cursor-not-allowed text-white"
-                        : "bg-blue-600 hover:bg-blue-700 text-white"
-                      }`}
+    ${
+      loading || !ajusteIA.trim()
+        ? "bg-blue-400 cursor-not-allowed text-white"
+        : "bg-blue-600 hover:bg-blue-700 text-white"
+    }`}
                   >
                     <Sparkles className="w-4 h-4" />
                     Enviar
@@ -476,16 +617,18 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                     onClick={handleSave}
                     disabled={loading}
                     className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors
-    ${loading
-                        ? "bg-green-400 cursor-not-allowed text-white"
-                        : "bg-green-600 hover:bg-green-700 text-white"
-                      }`}
+    ${
+      loading
+        ? "bg-green-400 cursor-not-allowed text-white"
+        : "bg-green-600 hover:bg-green-700 text-white"
+    }`}
                   >
                     <SquarePen className="w-4 h-4" />
                     Guardar
                   </button>
                 ) : (
                   <button
+                    disabled={loading}
                     onClick={() => setIsEditable(true)}
                     className="flex items-center gap-2 px-4 py-2 bg-orange-500 text-white rounded-md hover:bg-orange-600 transition-colors text-sm font-medium"
                   >
@@ -500,10 +643,11 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                     }
                     disabled={loading}
                     className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors
-    ${loading
-                        ? "bg-green-400 cursor-not-allowed text-white"
-                        : "bg-green-600 hover:bg-green-700 text-white"
-                      }`}
+    ${
+      loading
+        ? "bg-green-400 cursor-not-allowed text-white"
+        : "bg-green-600 hover:bg-green-700 text-white"
+    }`}
                   >
                     Siguiente
                     <ArrowRight className="w-4 h-4" />
@@ -520,11 +664,12 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               <div className="justify-self-start">
                 <button
                   onClick={handlePrev}
-                  disabled={step <= minStep} // ⬅️ no permitir volver si ya está en Firmado (minStep=1)
-                  className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium ${step <= minStep
-                    ? "bg-gray-200 text-gray-500 cursor-not-allowed"
-                    : "bg-gray-200 hover:bg-gray-300"
-                    }`}
+                  disabled={step <= minStep}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium ${
+                    step <= minStep
+                      ? "bg-gray-200 text-gray-500 cursor-not-allowed"
+                      : "bg-gray-200 hover:bg-gray-300"
+                  }`}
                 >
                   <ArrowLeft className="w-4 h-4" />
                   Anterior
@@ -534,7 +679,7 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                 <div className="flex gap-3">
                   {isFirmado(firmado) ? (
                     <button
-                      onClick={handleDeleteSign}
+                      onClick={() => handleDeleteSign()}
                       className="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-red-700 transition"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -552,10 +697,13 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               </div>
               <div className="justify-self-end">
                 <button
-                  onClick={() =>
-                    setStep((s) => (s < 2 ? ((s + 1) as 0 | 1 | 2) : s))
-                  }
-                  className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 text-sm font-medium"
+                  onClick={handleNext}
+                  disabled={loading || !isFirmado(firmado)}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                    loading || !isFirmado(firmado)
+                      ? "bg-green-400 cursor-not-allowed text-white"
+                      : "bg-green-600 hover:bg-green-700 text-white"
+                  }`}
                 >
                   Siguiente
                   <ArrowRight className="w-4 h-4" />
@@ -572,10 +720,11 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                 <button
                   onClick={handlePrev}
                   disabled={step - 1 < minStep} // ⬅️ no bajar por debajo del estado mínimo
-                  className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium ${step - 1 < minStep
-                    ? "bg-gray-200 text-gray-500 cursor-not-allowed"
-                    : "bg-gray-200 hover:bg-gray-300"
-                    }`}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium ${
+                    step - 1 < minStep
+                      ? "bg-gray-200 text-gray-500 cursor-not-allowed"
+                      : "bg-gray-200 hover:bg-gray-300"
+                  }`}
                 >
                   <ArrowLeft className="w-4 h-4" />
                   Anterior
@@ -597,7 +746,6 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                   multiple
                   className="hidden"
                   onChange={handleArchivos}
-
                 />
               </div>
               <div className="justify-self-end">
@@ -653,8 +801,9 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               <div className="flex flex-col items-center gap-2 z-10">
                 <div
                   className={`w-14 h-14 rounded-full flex items-center justify-center
-                      ${step >= 0 ? "bg-blue-600" : "bg-gray-400"
-                    } transition-colors`}
+                      ${
+                        step >= 0 ? "bg-blue-600" : "bg-gray-400"
+                      } transition-colors`}
                 >
                   <FileText className="w-7 h-7 text-white" />
                 </div>
@@ -666,8 +815,9 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               <div className="flex flex-col items-center gap-2 z-10">
                 <div
                   className={`w-14 h-14 rounded-full flex items-center justify-center
-                      ${step >= 1 ? "bg-blue-600" : "bg-gray-400"
-                    } transition-colors`}
+                      ${
+                        step >= 1 ? "bg-blue-600" : "bg-gray-400"
+                      } transition-colors`}
                 >
                   <Edit3 className="w-7 h-7 text-white" />
                 </div>
@@ -679,8 +829,9 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
               <div className="flex flex-col items-center gap-2 z-10">
                 <div
                   className={`w-14 h-14 rounded-full flex items-center justify-center
-                      ${step >= 2 ? "bg-blue-600" : "bg-gray-400"
-                    } transition-colors`}
+                      ${
+                        step >= 2 ? "bg-blue-600" : "bg-gray-400"
+                      } transition-colors`}
                 >
                   <Stamp className="w-7 h-7 text-white" />
                 </div>
@@ -696,13 +847,14 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                 // ======= MODO EDICIÓN (Lexical) =======
                 <LexicalComposer initialConfig={initialConfig}>
                   <div className="relative">
-                    <>
+                    <div className="sticky top-0 z-20 bg-white">
                       <ToolbarPlugin />
-                      <hr />
-                    </>
+                      <hr className="m-0" />
+                    </div>
+
                     <RichTextPlugin
                       contentEditable={
-                        <div className="p-4 h-max">
+                        <div className="relative p-4 h-max">
                           <ContentEditable
                             className={css({
                               height: 500,
@@ -716,25 +868,25 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                             })}
                             aria-hidden={loading ? "true" : "false"}
                           />
+                          {loading && (
+                            <div className="absolute inset-0 pointer-events-none">
+                              <div className="h-[500px]">
+                                <SkeletorDocIA />
+                              </div>
+                            </div>
+                          )}
                         </div>
                       }
                       ErrorBoundary={LexicalErrorBoundary}
                     />
+
                     <HistoryPlugin />
                     <AutoFocusPlugin />
 
-                    {loading && (
-                      <div className="absolute inset-0 p-4 pointer-events-none z-10">
-                        <div className="h-[500px]">
-                          <SkeletorDocIA />
-                        </div>
-                      </div>
-                    )}
-
                     {!loading && (
                       <InitialContentPlugin
-                        key={plantillaHTML?.length || 0}
-                        initialHtml={plantillaHTML}
+                        key={bodyHtml?.length || 0}
+                        initialHtml={bodyHtml}
                       />
                     )}
 
@@ -746,21 +898,19 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
                 // ======= MODO LECTURA (IFRAME) =======
                 <div className="relative">
                   {loading ? (
-                    // Mientras carga: OCULTA el iframe y muestra solo el skeletor con altura fija
                     <div className="p-4">
                       <div className="h-[500px]">
                         <SkeletorDocIA />
                       </div>
                     </div>
                   ) : (
-                    // Cuando termina de cargar: renderiza el iframe
                     <iframe
                       ref={iframeRef}
                       title="Vista previa respuesta IA"
-                      key={`${respuestaId}-${plantillaHTML?.length || 0}`}
-                      srcDoc={ensureHtmlDoc(plantillaHTML)}
+                      key={`${respuestaId}-${fullHtml?.length || 0}`}
+                      // 🔸 Ahora previsualizamos el HTML COMPLETO que preserva el head y estilos
+                      srcDoc={fullHtml}
                       className="w-full h-[500px] border-0"
-                      // Seguridad: sin scripts. Si los necesitas, cambia a sandbox="allow-scripts"
                       sandbox=""
                     />
                   )}
@@ -814,9 +964,8 @@ const RespuestaIA = ({ isOpen, onClose, pqrData }: ModalRespuestaIAProps) => {
           <ModalSellado
             isOpen={isConfirmModalOpen}
             onClose={() => setIsConfirmModalOpen(false)}
-            onBack={() => { }}
+            onBack={() => {}}
             onConfirm={() => {
-              // Feedback inmediato
               setFirmado("sellado");
               setStep(2);
               showToast("Documento sellado exitosamente", "success");

@@ -53,7 +53,9 @@ const EnProceso = () => {
 
       setPqrs((prev) => {
         const combined = [...prev, ...data.data];
-        return Array.from(new Map(combined.map((item) => [item.id, item])).values());
+        return Array.from(
+          new Map(combined.map((item) => [item.id, item])).values()
+        );
       });
 
       if (data.data.length < pageSize) {
@@ -80,6 +82,7 @@ const EnProceso = () => {
   useEffect(() => {
     if (page === 1 || !hasMore) return;
     fetchPqrs(page);
+    setLoading(false);
   }, [page]);
 
   useEffect(() => {
@@ -87,7 +90,8 @@ const EnProceso = () => {
     if (!el) return;
 
     const handleScroll = () => {
-      const bottomReached = el.scrollTop + el.clientHeight >= el.scrollHeight - 20;
+      const bottomReached =
+        el.scrollTop + el.clientHeight >= el.scrollHeight - 20;
       const shouldShowButton = el.scrollTop > 100; // muestra el botón después de 100px de scroll
 
       if (bottomReached && !loadingMore && hasMore) {
@@ -102,22 +106,30 @@ const EnProceso = () => {
   }, [loadingMore, hasMore]);
 
   useEffect(() => {
-    setInitialLoading(true);
     const cargarConteo = async () => {
-      const userData = localStorage.getItem("userData");
-      if (!userData) return;
+      setInitialLoading(true);
+      try {
+        const userData = localStorage.getItem("userData");
+        if (!userData) return;
 
-      const user = JSON.parse(userData);
-      const usuid = user?.id;
-      const res = await PqrServices.getPqrCountEstadoFlujo("EN PROCESO", usuid);
+        const user = JSON.parse(userData);
+        const usuid = user?.id;
+        const res = await PqrServices.getPqrCountEstadoFlujo(
+          "EN PROCESO",
+          usuid
+        );
 
-      if (res.success && res.data.cantidad !== null) {
-        setConteo(res.data);
-        setTimeout(() => {
-          setShowRealCount(true);
-        }, 2500);
+        if (res.success && res.data.cantidad !== null) {
+          setConteo(res.data);
+          setTimeout(() => {
+            setShowRealCount(true);
+          }, 2500);
+        }
+      } catch (error) {
+        console.log(error);
+      } finally {
+        setInitialLoading(false);
       }
-      setInitialLoading(false);
     };
 
     cargarConteo();
@@ -143,7 +155,9 @@ const EnProceso = () => {
       >
         {showScrollTop && (
           <button
-            onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
+            onClick={() =>
+              scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" })
+            }
             className="fixed bottom-6 right-6 z-50 p-3 rounded-full bg-green-600 text-white shadow-lg hover:bg-green-700 transition-all"
             aria-label="Subir al inicio"
           >
@@ -160,19 +174,17 @@ const EnProceso = () => {
           </div>
         )}
 
-
-
         <div className="space-y-4">
-          {initialLoading
+          {initialLoading && loadingMore
             ? Array.from({ length: 6 }).map((_, i) => (
-              <CardSkeleton size="medium" key={i} />
-            ))
+                <CardSkeleton size="medium" key={i} />
+              ))
             : pqrs.map((pqr) => <UserCard key={pqr.id} pqr={pqr} />)}
         </div>
-
+        {/* 
         {!initialLoading && loadingMore && (
           <p className="text-center text-gray-500 mt-4">Cargando más PQRs...</p>
-        )}
+        )} */}
 
         {!hasMore && (
           <p className="text-center text-gray-400 mt-4">
